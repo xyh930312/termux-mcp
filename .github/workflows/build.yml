@@ -84,7 +84,7 @@ jobs:
           "$ANDROID_HOME"/build-tools/*/aapt2 dump badging "$APK" 2>/dev/null | head -3 || true
 
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: termux-mcp-apk-${{ github.sha }}
           path: app/build/outputs/apk/release/*.apk
