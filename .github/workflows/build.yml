@@ -76,6 +76,13 @@ jobs:
           APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
           "$BT/apksigner" verify --print-certs "$APK"
 
+      - name: Show artifact info
+        run: |
+          set -euo pipefail
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          ls -lh "$APK"
+          "$ANDROID_HOME"/build-tools/*/aapt2 dump badging "$APK" 2>/dev/null | head -3 || true
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

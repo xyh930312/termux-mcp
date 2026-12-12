@@ -1,0 +1,677 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>蓝牙调试台</title>
+<style>
+:root{--bg:#0b0e0c;--sur:#151917;--sur2:#0f1210;--line:#242a25;--tx:#e8eee9;--tx2:#98a29a;--tx3:#626d64;--g:#3ddc84;--amb:#e2b45c;--red:#e8756b;--blue:#6fb3e0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--tx);font:12px/1.5 ui-monospace,Menlo,Consolas,monospace}
+header{position:sticky;top:0;background:var(--sur2);border-bottom:1px solid var(--line);z-index:9}
+.h1{display:flex;align-items:center;gap:6px;padding:7px 8px}
+h1{margin:0;font-size:12px;color:var(--g);letter-spacing:.5px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#st{font-size:10px;color:var(--tx3);max-width:52%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tabs{display:flex;gap:4px;padding:0 6px 6px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:0 0 auto;padding:4px 9px;border-radius:999px;border:1px solid var(--line);background:var(--sur);color:var(--tx2);font-size:11px}
+.tab.on{color:var(--g);border-color:#2e5c40;background:#12251a}
+button{font:inherit;color:var(--tx);background:var(--sur);border:1px solid var(--line);border-radius:7px;padding:5px 8px;white-space:nowrap}
+button:active{background:#1c201d}
+button.on{color:var(--g);border-color:#2e5c40;background:#12251a}
+button.danger{color:var(--red);border-color:#4a2b28}
+button.mini{padding:3px 6px;font-size:10.5px;border-radius:6px}
+input,select{flex:1;min-width:0;font:inherit;color:var(--tx);background:var(--sur2);border:1px solid var(--line);border-radius:7px;padding:5px 6px}
+.row{display:flex;gap:5px;padding:6px 8px;border-bottom:1px solid var(--line);flex-wrap:wrap;align-items:center}
+.row>input,.row>select{flex:1 1 70px}
+.sect{padding:7px 8px 3px;color:var(--tx3);font-size:10px;letter-spacing:.6px;text-transform:uppercase}
+.pane{display:none;padding-bottom:10px}
+.pane.on{display:block}
+.item{padding:7px 8px;border-bottom:1px solid #1a1e1b}
+.item .t{display:flex;gap:6px;align-items:center}
+.item .n{flex:1;min-width:0}
+.item .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .meta{color:var(--tx3);font-size:10px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .ops{display:none;gap:4px;flex-wrap:wrap;margin-top:6px}
+.item.open .ops{display:flex}
+.svc{border-bottom:1px solid #1a1e1b}
+.svc .sh{padding:6px 8px;color:var(--blue);display:flex;justify-content:space-between;font-size:11px}
+.ch{padding:5px 8px 5px 16px;border-top:1px solid #141715}
+.ch .top{display:flex;gap:6px;align-items:center}
+.ch .u{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.ch .p{color:var(--tx3);font-size:9.5px}
+.ch .ops{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.dc{padding:4px 8px 4px 26px;display:flex;gap:5px;align-items:center;color:var(--tx2);font-size:10.5px}
+pre#out{margin:0;padding:7px 8px;background:#0d1510;color:var(--g);font-size:10.5px;white-space:pre-wrap;word-break:break-all;border-bottom:1px solid var(--line);max-height:26vh;overflow:auto}
+#log{padding:7px 8px;color:var(--tx2);font-size:10.5px;white-space:pre-wrap;word-break:break-all;background:#080a09;max-height:30vh;overflow:auto}
+.empty{padding:14px;color:var(--tx3);text-align:center}
+.hint{color:var(--tx3);font-size:10px;padding:0 8px 6px}
+</style>
+
+<header>
+  <div class="h1"><h1>蓝牙调试台</h1><div id="st">…</div></div>
+  <div class="tabs">
+    <button class="tab on" data-p="scan">扫描</button>
+    <button class="tab" data-p="dev">设备</button>
+    <button class="tab" data-p="svc">服务</button>
+    <button class="tab" data-p="cls">经典</button>
+    <button class="tab" data-p="per">外设</button>
+    <button class="tab" data-p="cmd">命令</button>
+    <button class="tab" data-p="log">日志</button>
+  </div>
+</header>
+
+<pre id="out" style="display:none"></pre>
+
+<div class="pane on" id="p-scan">
+  <div class="row">
+    <button id="bScan">扫描</button>
+    <button id="bStop" class="danger">停</button>
+    <button id="bWatch">收集广播</button>
+    <button id="bBeacon">信标</button>
+  </div>
+  <div class="row">
+    <select id="scanMode"><option value="low_latency">低延迟</option><option value="balanced">均衡</option><option value="low_power">低功耗</option></select>
+    <input id="scanMs" value="6000" placeholder="时长ms">
+    <input id="scanAddr" placeholder="只盯地址(可空)">
+    <button class="mini" id="bScanEx">按参数扫</button>
+  </div>
+  <div class="row">
+    <input id="fSvc" placeholder="服务UUID如 ffe0">
+    <input id="fName" placeholder="名字">
+    <input id="fRssi" value="-999" placeholder="minRSSI">
+    <button class="mini" id="bFilter">过滤扫</button>
+  </div>
+  <div class="row">
+    <button class="mini" id="bGrant">申请权限</button>
+    <button class="mini" id="bAdapter">适配器</button>
+    <button class="mini" id="bDevText">设备列表</button>
+    <button class="mini" id="bClearDev">清空缓存</button>
+  </div>
+  <div class="sect">扫描结果（点一下展开操作）</div>
+  <div id="devs"><div class="empty">还没有结果，点「扫描」</div></div>
+  <div class="sect">广播包解析（卡片里点「解析」）</div>
+  <pre id="adBox" style="margin:0;padding:7px 8px;background:#080a09;color:var(--tx2);max-height:24vh;overflow:auto;white-space:pre-wrap;word-break:break-all">(空)</pre>
+</div>
+
+<div class="pane" id="p-dev">
+  <div class="row"><span class="hint" id="connInfo">未连接</span></div>
+  <div class="row">
+    <button id="bDc" class="danger">断开主连接</button>
+    <button id="bMultiList">多连接列表</button>
+  </div>
+  <div class="row">
+    <input id="multiAddr" placeholder="副连接地址">
+    <button class="mini" id="bMultiAdd">副连接</button>
+    <button class="mini" id="bMultiDel">断开副</button>
+  </div>
+  <div class="row"><input id="opAddr" placeholder="目标地址(留空=主连接)"></div>
+  <div class="row">
+    <button class="mini" id="bRssi">读 RSSI</button>
+    <button class="mini" id="bRssiPoll">RSSI 采样</button>
+    <input id="mtuVal" value="247" placeholder="MTU">
+    <button class="mini" id="bMtu">改 MTU</button>
+  </div>
+  <div class="row">
+    <select id="prioMode"><option value="high">high</option><option value="balanced">balanced</option><option value="low_power">low_power</option></select>
+    <button class="mini" id="bPrio">优先级</button>
+  </div>
+  <div class="row">
+    <select id="phyTx"><option value="2m">2M</option><option value="1m">1M</option><option value="coded">Coded</option></select>
+    <select id="phyRx"><option value="2m">2M</option><option value="1m">1M</option><option value="coded">Coded</option></select>
+    <button class="mini" id="bPhy">请求 PHY</button>
+    <button class="mini" id="bPhyState">看 PHY</button>
+  </div>
+  <div class="row">
+    <button class="mini" id="bRefresh">刷 GATT 缓存</button>
+    <button class="mini" id="bProfiles">协议状态</button>
+  </div>
+  <div id="rssiBox"></div>
+  <div class="sect">发送并等回包（请求-响应类协议）</div>
+  <div class="row">
+    <input id="wrSvc" placeholder="服务UUID(可空)">
+    <input id="wrChr" placeholder="特征UUID">
+  </div>
+  <div class="row">
+    <input id="wrHex" placeholder="hex，空格/0x 自动清洗">
+    <input id="wrWait" value="800" placeholder="等回包ms">
+    <button id="bWrWait">发送并等回包</button>
+  </div>
+</div>
+
+<div class="pane" id="p-svc">
+  <div class="row">
+    <button class="mini" id="bSvcs">重读服务树</button>
+    <input id="svcAddr" placeholder="副连接地址(可空)">
+  </div>
+  <div class="row">
+    <input id="wHex" value="01" placeholder="写入 hex">
+    <button class="mini" id="bWriteNr">无响应</button>
+  </div>
+  <div class="sect">服务 / 特征 / 描述符</div>
+  <div id="svcs"><div class="empty">先连一台设备</div></div>
+  <div class="sect">通知记录（带设备地址）</div>
+  <pre id="ntf" style="margin:0;background:#080a09;padding:7px 8px;max-height:18vh;overflow:auto">(空)</pre>
+  <div class="row"><button class="mini" id="bNtfClear">清空通知记录</button></div>
+</div>
+
+<div class="pane" id="p-cls">
+  <div class="row">
+    <button id="bPaired">已配对</button>
+    <button id="bDiscover">发现设备</button>
+    <button id="bDiscStop" class="danger">停发现</button>
+  </div>
+  <div class="row">
+    <input id="clsAddr" placeholder="经典设备地址">
+    <button class="mini" id="bClass">类别</button>
+    <button class="mini" id="bSdp">SDP 服务</button>
+  </div>
+  <div class="row">
+    <button class="mini" id="bBond">配对</button>
+    <button class="mini" id="bUnbond">解除配对</button>
+    <button class="mini" id="bBondCancel">取消配对中</button>
+    <button class="mini" id="bPairConfirm">确认配对</button>
+  </div>
+  <div class="row">
+    <input id="pinVal" placeholder="配对码 0000">
+    <button class="mini" id="bPin">塞配对码</button>
+  </div>
+  <div class="sect">SPP 串口（HC-05 / 单片机）</div>
+  <div class="row">
+    <input id="sppUuid" placeholder="服务UUID，默认 SPP">
+    <button class="mini" id="bSppConn">连 SPP</button>
+    <button class="mini" id="bSppClose">断开</button>
+  </div>
+  <div class="row">
+    <input id="sppData" placeholder="发送内容">
+    <button class="mini" id="bSppSend">发文本</button>
+    <button class="mini" id="bSppSendHex">发hex</button>
+  </div>
+  <div class="row">
+    <input id="sppMs" value="2000" placeholder="收多久ms">
+    <button class="mini" id="bSppRecv">收数据</button>
+    <button class="mini" id="bSppLive">持续接收</button>
+    <button class="mini" id="bSppState">SPP状态</button>
+  </div>
+  <div class="sect">经典发现结果</div>
+  <pre id="clsList" style="margin:0;background:#080a09;color:var(--tx2);padding:7px 8px;max-height:22vh;overflow:auto">(空)</pre>
+</div>
+
+<div class="pane" id="p-per">
+  <div class="sect">广播（把手机变成信标）</div>
+  <div class="row">
+    <input id="advSvc" placeholder="服务UUID(可空)">
+    <input id="advMan" placeholder="厂商数据hex(可空)">
+  </div>
+  <div class="row">
+    <select id="advMode"><option value="low_latency">低延迟</option><option value="balanced">均衡</option><option value="low_power">低功耗</option></select>
+    <input id="advTimeout" value="0" placeholder="超时秒 0=不限">
+  </div>
+  <div class="row">
+    <button class="mini" id="bAdvOn">开始广播</button>
+    <button class="mini" id="bAdvOff" class="danger">停止广播</button>
+    <button class="mini" id="bAdvState">状态</button>
+  </div>
+  <div class="row">
+    <input id="ibeacon" placeholder="0215+UUID+major+minor+tx">
+    <button class="mini" id="bIbeacon">按 iBeacon 广播</button>
+  </div>
+  <div class="sect">GATT 服务端（让别人连你）</div>
+  <div class="row">
+    <input id="srvSvc" placeholder="服务UUID 默认 fff0">
+    <input id="srvChr" placeholder="特征UUID 默认 fff1">
+  </div>
+  <div class="row">
+    <button class="mini" id="bSrvOpen">开服务端</button>
+    <button class="mini" id="bSrvClose" class="danger">关服务端</button>
+    <button class="mini" id="bSrvState">状态</button>
+  </div>
+  <div class="row">
+    <input id="srvHex" value="0102" placeholder="推送 hex">
+    <button class="mini" id="bSrvNotify">推送</button>
+  </div>
+  <div class="hint">先开服务端，再开可连接广播，另一台手机才找得到你。</div>
+</div>
+
+<div class="pane" id="p-cmd">
+  <div class="hint">op 对应底层能力，args 是 JSON。例：{"op":"sdp","args":{"addr":"AA:BB:.."}}</div>
+  <div class="row">
+    <select id="opSel">
+      <option>info</option><option>perm</option><option>grant</option><option>adapter</option><option>paired</option>
+      <option>profiles</option><option>scan</option><option>scanStop</option><option>scanEx</option><option>scanFilter</option>
+      <option>watch</option><option>watchStop</option><option>beacons</option><option>adv</option><option>connect</option>
+      <option>disconnect</option><option>services</option><option>read</option><option>write</option><option>writeLong</option>
+      <option>notify</option><option>descRead</option><option>descWrite</option><option>rssi</option><option>rssiPoll</option>
+      <option>mtu</option><option>priority</option><option>phy</option><option>phyState</option><option>refresh</option>
+      <option>notifyLog</option><option>multi</option><option>class</option><option>discover</option><option>discoverStop</option>
+      <option>bond</option><option>unbond</option><option>bondCancel</option><option>pin</option><option>pairConfirm</option>
+      <option>sdp</option><option>sppConnect</option><option>sppSend</option><option>sppRecv</option><option>sppClose</option>
+      <option>sppState</option><option>advStart</option><option>advStop</option><option>advState</option>
+      <option>serverOpen</option><option>serverNotify</option><option>serverClose</option><option>serverState</option><option>logClear</option>
+      <option>status</option><option>devices</option>
+    </select>
+  </div>
+  <div class="row"><input id="cmdArgs" placeholder='{"addr":"...","char":"2a00"}'></div>
+  <div class="row"><button id="bRun">执行</button><button class="mini" id="bOutClear">清输出</button></div>
+  <div class="row">
+    <input id="repN" value="3" placeholder="连发次数">
+    <input id="repMs" value="800" placeholder="间隔ms">
+    <button class="mini" id="bBurst">开始连发</button>
+  </div>
+  <div class="sect">历史（点一下重发）</div>
+  <div id="hist" style="font-size:10px;color:var(--tx2);word-break:break-all">(空)</div>
+  <pre id="cmdOut" style="margin:0;padding:7px 8px;background:#0d1510;color:var(--g);min-height:60px;max-height:40vh;overflow:auto;white-space:pre-wrap;word-break:break-all">(空)</pre>
+</div>
+
+<div class="pane" id="p-log">
+  <div class="row"><button class="mini" id="bLogClear">清空日志</button><button class="mini" id="bInfo">设备信息</button><button class="mini" id="bLogCopy">复制日志</button></div>
+  <div id="log">(空)</div>
+</div>
+
+<script>
+var B = window.ble || null;
+var S = { phase:'idle', devices:[], services:[], log:[], notify:[], paired:[], error:'', perm:'', lastValue:'', device:'', classic:'', spp:'', adv:'', srv:'', cmdResult:'' };
+var sig={d:'',s:''};
+var opts = { noResp:true, watching:false, tab:'scan', svcAddr:'', open:{}, ntf:{} };
+
+function has(){ return B && typeof B.cmd === 'function'; }
+function q(id){ return document.getElementById(id); }
+var outTs=0;
+function out(t){
+  outTs=Date.now();
+  var o=q('out');
+  if(!t){ o.style.display='none'; return; }
+  o.style.display='block'; o.textContent=t;
+}
+function cleanHex(t){ return String(t==null?'':t).replace(/0x/gi,'').replace(/[^0-9a-fA-F]/g,'').toLowerCase(); }
+function hexAscii(h){ var o=''; for(var i=0;i+1<h.length;i+=2){ var v=parseInt(h.substr(i,2),16); o += (v>=32&&v<=126)?String.fromCharCode(v):'.'; } return o; }
+function pretty(r){
+  r = (r==null)?'':String(r);
+  var m=r.match(/^([0-9a-fA-F]{4,})$/);
+  if(m && m[1].length%2===0){
+    var asc=hexAscii(m[1]);
+    return r+(/[ -~]{2,}/.test(asc)? '\nASCII: '+asc : '');
+  }
+  return r.replace(/(=\s*)([0-9a-fA-F]{4,})\b/g, function(_,p,h){
+    var asc=hexAscii(h); return p+h+(/[ -~]{2,}/.test(asc)? '  |'+asc+'|':'');
+  });
+}
+function cmd(op, args){
+  if(!has()) return '没有原生桥';
+  try { return B.cmd(JSON.stringify({op:op, args:args||{}})); }
+  catch(e){ return '异常: '+e; }
+}
+var hist=[];
+function paintHist(){
+  var h=q('hist');
+  if(!hist.length){ h.textContent='(空)'; return; }
+  h.innerHTML='';
+  for(var i=hist.length-1;i>=0;i--){
+    (function(it){
+      var b=document.createElement('button');
+      b.className='mini'; b.style.margin='0 4px 4px 0';
+      var t=it.op+( (it.args&&Object.keys(it.args).length)? ' '+JSON.stringify(it.args):'' );
+      b.textContent = t.length>46? t.slice(0,46)+'…' : t;
+      b.onclick=function(){ q('cmdArgs').value=(it.args&&Object.keys(it.args).length)?JSON.stringify(it.args):''; run(it.op, it.args||{}); };
+      h.appendChild(b);
+    })(hist[i]);
+  }
+}
+function run(op, args){
+  if(!has()){ out('没有原生桥'); return; }
+  var r = cmd(op, args);
+  var t = '['+op+'] '+pretty(r);
+  out(t);
+  q('cmdOut').textContent = t;
+  hist.push({op:op, args:args||{}}); if(hist.length>14) hist.shift(); paintHist();
+  tick();
+}
+function a(id){ return q(id).value.trim(); }
+
+[].forEach.call(document.querySelectorAll('.tab'), function(b){
+  b.onclick = function(){
+    opts.tab = b.getAttribute('data-p');
+    [].forEach.call(document.querySelectorAll('.tab'), function(x){ x.classList.toggle('on', x===b); });
+    [].forEach.call(document.querySelectorAll('.pane'), function(p){ p.classList.toggle('on', p.id === 'p-'+opts.tab); });
+    window.scrollTo(0,0);
+  };
+});
+
+q('bScan').onclick = function(){ run('scan', {}); };
+q('bStop').onclick = function(){ run('scanStop', {}); };
+q('bWatch').onclick = function(){
+  if(opts.watching){ run('watchStop', {}); opts.watching=false; q('bWatch').classList.remove('on'); q('bWatch').textContent='收集广播'; }
+  else { run('watch', {}); opts.watching=true; q('bWatch').classList.add('on'); q('bWatch').textContent='停止收集'; }
+};
+q('bBeacon').onclick = function(){ run('beacons', {}); };
+q('bScanEx').onclick = function(){ run('scanEx', {mode:a('scanMode'), ms:parseInt(a('scanMs')||'6000',10), addr:a('scanAddr')}); };
+q('bFilter').onclick = function(){ run('scanFilter', {service:a('fSvc'), name:a('fName'), min_rssi:parseInt(a('fRssi')||'-999',10), ms:5000}); };
+q('bGrant').onclick = function(){ run('grant', {}); };
+q('bAdapter').onclick = function(){ run('adapter', {}); };
+q('bDevText').onclick = function(){ run('scanEx', {mode:'balanced', ms:1200}); };
+q('bClearDev').onclick = function(){ S.devices=[]; paint(); };
+
+q('bDc').onclick = function(){ run('disconnect', {}); };
+q('bMultiList').onclick = function(){ run('multi', {action:'list'}); };
+q('bMultiAdd').onclick = function(){ run('multi', {action:'connect', addr:a('multiAddr')}); };
+q('bMultiDel').onclick = function(){ run('multi', {action:'disconnect', addr:a('multiAddr')}); };
+q('bRssi').onclick = function(){ run('rssi', {addr:a('opAddr')}); };
+q('bRssiPoll').onclick = function(){
+  var r = cmd('rssiPoll', {addr:a('opAddr'), times:8, gap_ms:300});
+  out('[rssiPoll] '+r);
+  q('cmdOut').textContent='[rssiPoll] '+r;
+  var v=(r.match(/-?\d+/g)||[]).map(Number).filter(function(x){ return x<-10 && x>-130; });
+  drawRssi(v);
+};
+q('bMtu').onclick = function(){ run('mtu', {addr:a('opAddr'), mtu:parseInt(a('mtuVal')||'247',10)}); };
+q('bPrio').onclick = function(){ run('priority', {addr:a('opAddr'), mode:a('prioMode')}); };
+q('bPhy').onclick = function(){ run('phy', {addr:a('opAddr'), tx:a('phyTx'), rx:a('phyRx')}); };
+q('bPhyState').onclick = function(){ run('phyState', {addr:a('opAddr')}); };
+q('bRefresh').onclick = function(){ run('refresh', {}); };
+q('bProfiles').onclick = function(){ run('profiles', {}); };
+
+q('bSvcs').onclick = function(){ opts.svcAddr = a('svcAddr'); run('services', {addr:opts.svcAddr}); };
+q('bWriteNr').onclick = function(){ opts.noResp=!opts.noResp; q('bWriteNr').classList.toggle('on',opts.noResp); };
+q('bNtfClear').onclick = function(){ run('notifyLog', {clear:true}); };
+q('bWriteNr').classList.add('on');
+
+q('bPaired').onclick = function(){ run('paired', {}); };
+q('bDiscover').onclick = function(){ run('discover', {}); };
+q('bDiscStop').onclick = function(){ run('discoverStop', {}); };
+q('bClass').onclick = function(){ run('class', {addr:a('clsAddr')}); };
+q('bSdp').onclick = function(){ run('sdp', {addr:a('clsAddr')}); };
+q('bBond').onclick = function(){ run('bond', {addr:a('clsAddr')}); };
+q('bUnbond').onclick = function(){ run('unbond', {addr:a('clsAddr')}); };
+q('bBondCancel').onclick = function(){ run('bondCancel', {addr:a('clsAddr')}); };
+q('bPairConfirm').onclick = function(){ run('pairConfirm', {addr:a('clsAddr')}); };
+q('bPin').onclick = function(){ run('pin', {addr:a('clsAddr'), pin:a('pinVal')}); };
+q('bSppConn').onclick = function(){ run('sppConnect', {addr:a('clsAddr'), uuid:a('sppUuid')}); };
+q('bSppSend').onclick = function(){ run('sppSend', {data:a('sppData'), hex:false}); };
+q('bSppSendHex').onclick = function(){ run('sppSend', {data:a('sppData'), hex:true}); };
+q('bSppRecv').onclick = function(){ run('sppRecv', {ms:parseInt(a('sppMs')||'2000',10)}); };
+q('bSppClose').onclick = function(){ run('sppClose', {}); };
+q('bSppState').onclick = function(){ run('sppState', {}); };
+
+q('bAdvOn').onclick = function(){ run('advStart', {svc_uuid:a('advSvc'), manuf_hex:a('advMan'), mode:a('advMode'), connectable:true, timeout:parseInt(a('advTimeout')||'0',10)}); };
+q('bAdvOff').onclick = function(){ run('advStop', {}); };
+q('bAdvState').onclick = function(){ run('advState', {}); };
+q('bIbeacon').onclick = function(){ run('advStart', {manuf_hex:a('ibeacon'), mode:'low_latency', connectable:false, timeout:0}); };
+q('bSrvOpen').onclick = function(){ run('serverOpen', {svc_uuid:a('srvSvc'), chr_uuid:a('srvChr')}); };
+q('bSrvClose').onclick = function(){ run('serverClose', {}); };
+q('bSrvState').onclick = function(){ run('serverState', {}); };
+q('bSrvNotify').onclick = function(){ run('serverNotify', {hex:a('srvHex')}); };
+
+q('bRun').onclick = function(){
+  var args={};
+  var t=a('cmdArgs');
+  if(t){ try{ args=JSON.parse(t); }catch(e){ out('args 不是合法 JSON'); return; } }
+  run(a('opSel'), args);
+};
+q('bOutClear').onclick = function(){ q('cmdOut').textContent='(空)'; out(''); };
+
+function drawRssi(v){
+  var box=q('rssiBox');
+  if(!v.length){ box.innerHTML='<div class="empty">没有采样</div>'; return; }
+  var mn=Math.min.apply(null,v), mx=Math.max.apply(null,v);
+  if(mx-mn<6){ mx=mn+6; }
+  var w=300,h=54,pts=[];
+  for(var i=0;i<v.length;i++){
+    var x = v.length>1? i*(w/(v.length-1)) : w/2;
+    pts.push(x.toFixed(1)+','+(h-((v[i]-mn)/(mx-mn))*h).toFixed(1));
+  }
+  box.innerHTML='<svg width="100%" height="'+h+'" viewBox="0 0 '+w+' '+h+'" preserveAspectRatio="none">'
+   +'<polyline fill="none" stroke="#7ee0a8" stroke-width="1.5" points="'+pts.join(' ')+'"/></svg>'
+   +'<div class="hint">'+mx+' → '+mn+' dBm · '+v.length+' 点（左旧右新）</div>';
+}
+
+var ADTYPE={1:'Flags',2:'UUID16 不完整',3:'UUID16 完整',4:'UUID32 不完整',5:'UUID32 完整',6:'UUID128 不完整',7:'UUID128 完整',
+  8:'短名',9:'完整名',10:'发射功率',13:'设备类别',16:'设备ID',22:'服务数据16',25:'外观',27:'LE角色',
+  32:'服务数据32',33:'服务数据128',42:'MAC',255:'厂商数据'};
+function parseAD(hex){
+  var out2=[], i=0;
+  while(i+4<=hex.length){
+    var len=parseInt(hex.substr(i,2),16); i+=2;
+    if(!len) break;
+    var t=parseInt(hex.substr(i,2),16);
+    var v=hex.substr(i+2,(len-1)*2);
+    out2.push({t:t,v:v}); i += len*2;
+  }
+  return out2;
+}
+function parseAdv(addr){
+  var r=cmd('adv',{addr:addr});
+  var box=q('adBox');
+  var m=r.match(/raw:\s*([0-9a-fA-F]+)/);
+  var txt=addr+'\n'+r+'\n';
+  if(m){
+    var ad=parseAD(cleanHex(m[1]));
+    txt += '\nAD 结构（'+ad.length+' 条）:\n';
+    for(var i=0;i<ad.length;i++){
+      var x=ad[i], line='  ['+((ADTYPE[x.t])||('0x'+x.t.toString(16)))+'] ';
+      if(x.t===8||x.t===9) line += JSON.stringify(hexAscii(x.v));
+      else if(x.t===2||x.t===3) line += (x.v.match(/.{1,4}/g)||[]).map(function(u){ return u.substr(2,2)+u.substr(0,2); }).join(' ');
+      else if(x.t===255) line += '厂商ID=0x'+(x.v.substr(2,2)+x.v.substr(0,2))+'  数据='+x.v.substr(4);
+      else if(x.t===10) line += (parseInt(x.v,16)-256)+' dBm';
+      else if(x.t===22) line += (x.v.substr(2,2)+x.v.substr(0,2))+' → '+x.v.substr(4);
+      else line += x.v;
+      txt += line+'\n';
+    }
+  }
+  box.textContent=txt;
+  return r;
+}
+
+function autoSubscribe(svc){
+  var hit='';
+  var list=(S.services||[]);
+  for(var i=0;i<list.length;i++){
+    var sv=list[i];
+    if(svc && sv.uuid && sv.uuid.toLowerCase().indexOf(svc.toLowerCase().replace(/-/g,''))<0) continue;
+    for(var k=0;k<sv.chars.length;k++){
+      var c=sv.chars[k];
+      if((c.props||'').toUpperCase().indexOf('N')>=0){
+        cmd('notify',{service:sv.uuid, char:c.uuid, on:true});
+        hit = c.uuid.slice(0,8);
+        break;
+      }
+    }
+    if(hit) break;
+  }
+  return hit;
+}
+
+q('bWrWait').onclick = function(){
+  var hx=cleanHex(a('wrHex'));
+  if(!hx){ out('hex 为空'); return; }
+  if(hx.length%2){ out('hex 位数是奇数，请检查: '+hx); return; }
+  var args={service:a('wrSvc'), char:a('wrChr'), hex:hx};
+  if(a('opAddr')) args.addr=a('opAddr');
+  var wait=Math.max(100, parseInt(a('wrWait')||'800',10));
+  out('发送 '+hx.length/2+' 字节，等 '+wait+'ms…');
+  var subbed = autoSubscribe(a('wrSvc'));
+  cmd('notifyLog',{clear:true});
+  var r=cmd('write',args);
+  setTimeout(function(){
+    var lg=cmd('notifyLog',{});
+    q('cmdOut').textContent='[write '+hx+'] '+r+'\n[回包]\n'+pretty(lg);
+    out('[write '+hx+'] '+r+'\n回包: '+pretty(lg));
+    q('ntf').textContent = pretty(lg) || '(空)';
+    if(subbed) out('[write '+hx+'] '+r+'\n已自动订阅 '+subbed+'\n回包: '+(pretty(lg)||'(无)'));
+  }, wait);
+};
+
+var burstT=null;
+q('bBurst').onclick = function(){
+  if(burstT){ clearInterval(burstT); burstT=null; q('bBurst').textContent='开始连发'; return; }
+  var op=q('opSel').value;
+  var n=Math.max(1,parseInt(a('repN')||'3',10));
+  var ms=Math.max(100,parseInt(a('repMs')||'800',10));
+  var args={};
+  var t=a('cmdArgs');
+  if(t){ try{ args=JSON.parse(t); }catch(e){ out('args 不是合法 JSON'); return; } }
+  var i=0; q('bBurst').textContent='停止连发';
+  burstT=setInterval(function(){
+    if(i>=n){ clearInterval(burstT); burstT=null; q('bBurst').textContent='开始连发'; return; }
+    i++; run(op,args);
+  }, ms);
+};
+
+var sppT=null;
+q('bSppLive').onclick = function(){
+  if(sppT){ clearInterval(sppT); sppT=null; q('bSppLive').textContent='持续接收'; return; }
+  q('bSppLive').textContent='停止接收';
+  sppT=setInterval(function(){
+    var r=cmd('sppRecv',{ms:400});
+    if(r && r.indexOf('未连接')<0 && r.indexOf('没有')<0 && r.indexOf('超时')<0){
+      q('clsList').textContent += '\n'+pretty(r);
+      q('clsList').scrollTop=q('clsList').scrollHeight;
+    }
+  }, 1300);
+};
+
+q('bLogCopy').onclick = function(){
+  var t=q('log').textContent;
+  if(B && typeof B.copy==='function'){ out(B.copy(t)); return; }
+  var ta=document.createElement('textarea');
+  ta.value=t; ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select();
+  var ok=false;
+  try{ ok=document.execCommand('copy'); }catch(e){}
+  document.body.removeChild(ta);
+  out(ok? ('日志已复制，'+t.length+' 字') : '复制失败（面板不支持剪贴板）');
+};
+q('bLogClear').onclick = function(){ run('logClear', {}); };
+q('bInfo').onclick = function(){ run('info', {}); };
+
+function paint(){
+  var st = !has() ? '无原生桥'
+    : (S.perm&&S.perm.indexOf('denied')>=0 ? '缺权限'
+    : S.phase==='scanning' ? '扫描中 '+S.devices.length
+    : S.phase==='connected' ? '已连 '+S.device
+    : S.phase==='connecting' ? '连接中'
+    : S.phase==='error' ? '出错'
+    : '空闲 '+S.devices.length+' 个');
+  q('st').textContent = st;
+  q('connInfo').textContent = (S.device? '主连接 '+S.device : '未连接') + (S.rssi>-900? '  '+S.rssi+'dBm' : '') + (S.mtu? '  MTU '+S.mtu : '');
+
+  var dv = q('devs');
+  var nd = JSON.stringify(S.devices||[]);
+  if(!S.devices.length){ if(sig.d!=='[]'){ sig.d='[]'; dv.innerHTML = '<div class="empty">还没有结果，点「扫描」</div>'; } }
+  else if(nd !== sig.d){
+    sig.d = nd;
+    var h='';
+    for(var i=0;i<S.devices.length;i++){
+      var d=S.devices[i];
+      h += '<div class="item'+(opts.open[d.addr]?' open':'')+'" data-addr="'+d.addr+'">'
+        +  '<div class="t"><div class="n"><div class="nm">'+(d.name||'(无名)')+'</div>'
+        +  '<div class="meta">'+d.addr+(d.adv?' · '+d.adv:'')+'</div></div>'
+        +  '<div class="p" style="color:#e2b45c;font-size:10px">'+d.rssi+' dBm</div></div>'
+        +  '<div class="ops">'
+        +  '<button class="mini" data-op="connect">连接</button>'
+        +  '<button class="mini" data-op="multi">副连接</button>'
+        +  '<button class="mini" data-op="adv">广播详情</button>'
+        +  '<button class="mini" data-op="rssi">RSSI</button>'
+        +  '<button class="mini" data-op="class">类别</button>'
+        +  '<button class="mini" data-op="sdp">SDP</button>'
+        +  '<button class="mini" data-op="parse">解析</button>'
+        +  '<button class="mini" data-op="target">设对象</button>'
+        +  '</div></div>';
+    }
+    dv.innerHTML = h;
+    [].forEach.call(dv.querySelectorAll('.item'), function(el){
+      el.querySelector('.t').onclick = function(){
+        var ad = el.getAttribute('data-addr');
+        var on = !el.classList.contains('open');
+        el.classList.toggle('open', on);
+        opts.open[ad] = on;
+      };
+      [].forEach.call(el.querySelectorAll('button'), function(btn){
+        btn.onclick = function(ev){
+          ev.stopPropagation();
+          var addr = el.getAttribute('data-addr'), op = btn.getAttribute('data-op');
+          if(op==='connect') run('connect',{addr:addr});
+          else if(op==='multi') run('multi',{action:'connect',addr:addr});
+          else if(op==='adv') run('adv',{addr:addr});
+          else if(op==='rssi'){ q('opAddr').value=addr; run('rssi',{addr:addr}); }
+          else if(op==='class'){ q('clsAddr').value=addr; run('class',{addr:addr}); }
+          else if(op==='sdp'){ q('clsAddr').value=addr; run('sdp',{addr:addr}); }
+          else if(op==='parse'){ parseAdv(addr); }
+          else if(op==='target'){ q('opAddr').value=addr; q('svcAddr').value=addr; q('multiAddr').value=addr; q('wrSvc').value=''; q('wrChr').value=''; out('操作对象已设为 '+addr); }
+        };
+      });
+    });
+  }
+
+  var sv = q('svcs');
+  var ns = JSON.stringify(S.services||[]);
+  if(!S.services.length){ if(sig.s!=='[]'){ sig.s='[]'; sv.innerHTML = '<div class="empty">先连一台设备</div>'; } }
+  else if(ns !== sig.s){
+    sig.s = ns;
+    var h2='';
+    for(var j=0;j<S.services.length;j++){
+      var s=S.services[j];
+      h2 += '<div class="svc"><div class="sh"><span>'+s.uuid+'</span><span style="color:#626d64">'+s.chars.length+' 特征</span></div>';
+      for(var k=0;k<s.chars.length;k++){
+        var c=s.chars[k];
+        var nkey=s.full+'|'+c.full;
+        h2 += '<div class="ch"><div class="top"><div class="u">'+c.uuid+'<div class="p">'+c.props+'</div></div></div>'
+           +  '<div class="ops">'
+           +  '<button class="mini" data-s="'+s.full+'" data-c="'+c.full+'" data-a="read">读</button>'
+           +  '<button class="mini" data-s="'+s.full+'" data-c="'+c.full+'" data-a="write">写</button>'
+           +  '<button class="mini" data-s="'+s.full+'" data-c="'+c.full+'" data-a="wlong">长写</button>'
+           +  '<button class="mini'+(opts.ntf[nkey]?' on':'')+'" data-s="'+s.full+'" data-c="'+c.full+'" data-a="notify">订阅</button>'
+           +  '</div>';
+        for(var m=0;m<(c.descs||[]).length;m++){
+          var d2=c.descs[m];
+          h2 += '<div class="dc"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">↳ '+d2.uuid+' '+d2.perm+'</span>'
+             +  '<button class="mini" data-s="'+s.full+'" data-c="'+c.full+'" data-d="'+d2.full+'" data-a="dread">读</button>'
+             +  '<button class="mini" data-s="'+s.full+'" data-c="'+c.full+'" data-d="'+d2.full+'" data-a="dwrite">写</button></div>';
+        }
+        h2 += '</div>';
+      }
+      h2 += '</div>';
+    }
+    sv.innerHTML = h2;
+    [].forEach.call(sv.querySelectorAll('button'), function(btn){
+      btn.onclick = function(){
+        var ss=btn.getAttribute('data-s'), cc=btn.getAttribute('data-c'), dd=btn.getAttribute('data-d'), act=btn.getAttribute('data-a');
+        var base={service:ss, char:cc, addr:opts.svcAddr||''};
+        if(act==='read') run('read', base);
+        else if(act==='write'){ base.hex=a('wHex'); base.no_resp=opts.noResp; run('write', base); }
+        else if(act==='wlong'){ base.hex=a('wHex'); run('writeLong', base); }
+        else if(act==='notify'){ base.on=!btn.classList.contains('on'); btn.classList.toggle('on',base.on);
+          opts.ntf[ss+'|'+cc]=base.on; run('notify', base); }
+        else if(act==='dread'){ base.desc=dd; run('descRead', base); }
+        else if(act==='dwrite'){ base.desc=dd; base.hex=a('wHex'); run('descWrite', base); }
+      };
+    });
+  }
+
+  var nt = q('ntf');
+  var txt = (S.notify||[]).slice(-12).join('\n') || '(空)';
+  if(nt.textContent!==txt) nt.textContent = txt;
+
+  var cl = q('clsList');
+  var ct = S.classic || (S.paired&&S.paired.length? S.paired.map(function(p){ return p.addr+'  '+(p.name||'(无名)')+'  '+p.class; }).join('\n') : '(空)');
+  if(cl.textContent!==ct) cl.textContent = ct;
+
+  var lg=q('log');
+  var lt=(S.log||[]).slice(-30).join('\n')||'(空)';
+  if(lg.textContent!==lt){ lg.textContent=lt; lg.scrollTop=lg.scrollHeight; }
+}
+
+function tick(){
+  if(!has()){ paint(); return; }
+  try { S = JSON.parse(B.state()); } catch(e){ S.error=String(e); }
+  paint();
+}
+
+var lastRes = '';
+function pollRes(){
+  if(S.cmdResult && S.cmdResult!==lastRes){
+    lastRes=S.cmdResult;
+    if(Date.now()-outTs>2000) out(S.cmdResult);
+  }
+}
+
+tick();
+setInterval(function(){ tick(); pollRes(); }, 700);
+</script>
