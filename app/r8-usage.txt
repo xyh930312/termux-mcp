@@ -21725,6 +21725,7 @@ com.termux.app.mcp.McpCrash:
     private void <init>()
 com.termux.app.mcp.McpDev:
     private void <init>()
+    public static java.lang.String set(android.content.Context,java.lang.String,int,int,java.lang.String)
 com.termux.app.mcp.McpJobs:
     private static final int CAP
     private void <init>()
