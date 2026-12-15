@@ -343,11 +343,29 @@ public final class McpDev {
         int v = Math.max(0, Math.min(max, Math.round(value * max / 100f)));
         try {
             am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0);
+            Thread.sleep(120);
+            int now = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+            if (now != v) {
+                // 部分 ROM 会吞掉直接赋值，改用逐级 adjust 再试一次
+                int step = v > now ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER;
+                int guard = 0;
+                while (now != v && guard++ < 200) {
+                    am.adjustStreamVolume(AudioManager.STREAM_MUSIC, step, 0);
+                    Thread.sleep(12);
+                    int next = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+                    if (next == now) break;          // 系统不再响应，别死循环
+                    now = next;
+                }
+            }
+            if (now != v) {
+                return "音量没改动（目标 " + v + "/" + max + "，实际仍 " + now + "）。"
+                    + "系统把媒体音量交给了自己的音量面板，第三方 setStreamVolume 被忽略；"
+                    + "可以试着在前台播放音频时再调，或用 adb_shell input keyevent 24/25";
+            }
+            return "媒体音量 " + cur + " → " + now + "（满格 " + max + "，按 " + value + "% 换算）";
         } catch (Throwable t) {
             throw new McpToolSpec.McpError(-32001, "设置音量失败: " + t, "permission_denied");
         }
-        int now = am.getStreamVolume(AudioManager.STREAM_MUSIC);
-        return "媒体音量 " + cur + " → " + now + "（满格 " + max + "，按 " + value + "% 换算）";
     }
 
     static String setBrightness(Context c, int value) throws McpToolSpec.McpError {
@@ -401,12 +419,19 @@ public final class McpDev {
                 v = (Vibrator) c.getSystemService(Context.VIBRATOR_SERVICE);
             }
             if (v == null || !v.hasVibrator()) return "这台设备没有振动马达";
-            if (Build.VERSION.SDK_INT >= 26) {
-                v.vibrate(VibrationEffect.createOneShot(dur, VibrationEffect.DEFAULT_AMPLITUDE));
+            // 后台应用默认走 USAGE_UNKNOWN，会被系统按「无前台」抑制；标成 ALARM 才有感知
+            if (Build.VERSION.SDK_INT >= 33) {
+                android.os.VibrationAttributes attrs = new android.os.VibrationAttributes.Builder()
+                    .setUsage(android.os.VibrationAttributes.USAGE_ALARM).build();
+                v.vibrate(VibrationEffect.createOneShot(dur, 255), attrs);
+            } else if (Build.VERSION.SDK_INT >= 26) {
+                android.media.AudioAttributes aa = new android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_ALARM).build();
+                v.vibrate(VibrationEffect.createOneShot(dur, 255), aa);
             } else {
                 v.vibrate(dur);
             }
-            return "已振动 " + dur + " ms";
+            return "已振动 " + dur + " ms（走 alarm 通道，后台也生效）";
         } catch (Throwable t) {
             throw new McpToolSpec.McpError(-32001, "振动失败: " + t, "failed");
         }
@@ -450,10 +475,20 @@ public final class McpDev {
             target = sm.getDefaultSensor(type);
         }
         if (target == null && name != null && !name.trim().isEmpty()) {
-            String key = name.trim().toLowerCase(Locale.ROOT);
+            List<String> keys = new ArrayList<>();
+            keys.add(name.trim().toLowerCase(Locale.ROOT));
+            // 设备上报的多是英文名（lsm6dsox Accelerometer…），中文关键词先翻成英文片段
+            for (String[] kv : SENSOR_ALIAS) {
+                for (String cn : kv[0].split("\\|")) {
+                    if (!cn.isEmpty() && name.contains(cn)) keys.add(kv[1]);
+                }
+            }
             for (Sensor s : all) {
                 String sn = s.getName() == null ? "" : s.getName().toLowerCase(Locale.ROOT);
-                if (sn.contains(key)) { target = s; break; }
+                for (String k : keys) {
+                    if (sn.contains(k)) { target = s; break; }
+                }
+                if (target != null) break;
             }
         }
         if (target == null) {
@@ -543,7 +578,10 @@ public final class McpDev {
         }
         // get：Android 10+ 只允许有焦点的应用读，后台调用大概率拿不到
         try {
-            if (!cm.hasPrimaryClip()) return "剪贴板是空的";
+            if (!cm.hasPrimaryClip()) {
+                return "读不到剪贴板内容（Android 10+ 限制后台应用；返回空不代表真的空，"
+                    + "把 Termux 切到前台再调用，或走 adb_shell）";
+            }
             ClipData d = cm.getPrimaryClip();
             if (d == null || d.getItemCount() == 0) {
                 return "读不到内容（Android 10+ 限制后台应用读剪贴板；"
@@ -678,6 +716,24 @@ public final class McpDev {
             return false;
         }
     }
+
+    /** 中文/常用词 → 传感器英文名片段。设备厂商上报的名字基本都是英文。 */
+    static final String[][] SENSOR_ALIAS = {
+        {"加速度", "accel"},
+        {"重力", "gravity"},
+        {"陀螺", "gyro"},
+        {"磁力", "magnetic"}, {"磁场", "magnetic"}, {"磁", "mag"},
+        {"气压", "pressure"},
+        {"光感", "light"}, {"光线", "light"}, {"光", "light"},
+        {"距离", "proximity"}, {"接近", "proximity"},
+        {"湿度", "humid"},
+        {"温度", "temperature"},
+        {"步", "step"},
+        {"旋转", "rotation"},
+        {"方向", "orientation"},
+        {"线性", "linear"},
+        {"心率", "heart"},
+    };
 
     // ==================== 小工具 ====================
 
