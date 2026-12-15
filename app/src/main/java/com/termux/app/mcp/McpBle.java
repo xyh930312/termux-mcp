@@ -1084,7 +1084,7 @@ public final class McpBle {
             if (!ok) return "startDiscovery 返回 false（可能正在发现中）";
             discovering = true;
             log("开始经典蓝牙发现");
-            return "开始经典蓝牙发现，约 12 秒后自动结束；用 bt_discover_cancel 提前停";
+            return "开始经典蓝牙发现，约 12 秒后自动结束；action=cancel 提前停";
         } catch (Throwable e) {
             return "启动失败: " + e;
         }
@@ -2196,7 +2196,7 @@ public final class McpBle {
             advertising = true;
             advInfo = "广播请求已发出";
             return "开始外设广播（可连接=" + connectable + "，超时=" + (timeoutSec <= 0 ? "不限" : timeoutSec + "s")
-                + "），用 bt_adv_state 看结果";
+                + "），用 action=state 看结果";
         } catch (Throwable e) {
             return "启动广播异常: " + e;
         }
