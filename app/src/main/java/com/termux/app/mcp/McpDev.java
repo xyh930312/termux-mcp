@@ -324,6 +324,11 @@ public final class McpDev {
 
     public static String set(Context c, String action, int value, int ms, String stream)
             throws McpToolSpec.McpError {
+        return set(c, action, value, ms, stream, "", 0);
+    }
+
+    public static String set(Context c, String action, int value, int ms, String stream,
+                             String key, int keyValue) throws McpToolSpec.McpError {
         if (c == null) throw new McpToolSpec.McpError(-32001, "没有 Context");
         String a = action == null ? "" : action.trim().toLowerCase(Locale.ROOT);
         switch (a) {
@@ -342,6 +347,7 @@ public final class McpDev {
             case "brightness": return setBrightness(c, value);
             case "torch": return setTorch(c, value > 0);
             case "vibrate": return vibrate(c, ms > 0 ? ms : 200);
+            case "setting": return setSetting(c, key, keyValue);
             default:
                 throw new McpToolSpec.McpError(-32602,
                     "action 只能是 volume / brightness / torch / vibrate", "invalid_argument");
@@ -354,6 +360,9 @@ public final class McpDev {
         int max = am.getStreamMaxVolume(stream);
         int cur = am.getStreamVolume(stream);
         int v = Math.max(0, Math.min(max, Math.round(value * max / 100f)));
+        if (v == cur) {
+            return streamName(stream) + "音量已经是 " + cur + "/" + max + "（" + value + "%），无需调整";
+        }
         // vivo 把 STREAM_MUSIC 锁死了；先试「占音频焦点 + 播静音」模拟正在播放
         if (stream == AudioManager.STREAM_MUSIC) {
             String viaFocus = musicWithFocus(am, v, max, cur);
@@ -484,6 +493,32 @@ public final class McpDev {
             if (focused) {
                 try { am.abandonAudioFocus(l); } catch (Throwable ignored) {}
             }
+        }
+    }
+
+    /** 直写 Settings.System（仅此一域，不用 SECURE/GLOBAL），给特殊键留的出口。 */
+    static String setSetting(Context c, String key, int value) throws McpToolSpec.McpError {
+        if (!Settings.System.canWrite(c)) {
+            throw new McpToolSpec.McpError(-32001,
+                "没有「修改系统设置」权限：open_settings target=write_settings", "permission_denied");
+        }
+        String k = key == null ? "" : key.trim();
+        if (!k.matches("[a-zA-Z][a-zA-Z0-9_]*")) {
+            throw new McpToolSpec.McpError(-32602,
+                "key 只能是字母开头的字母数字下划线，如 volume_music", "invalid_argument");
+        }
+        try {
+            int old = Settings.System.getInt(c.getContentResolver(), k, Integer.MIN_VALUE);
+            boolean ok = Settings.System.putInt(c.getContentResolver(), k, value);
+            int now = Settings.System.getInt(c.getContentResolver(), k, Integer.MIN_VALUE);
+            if (!ok) throw new McpToolSpec.McpError(-32001, "写入被拒绝: " + k, "permission_denied");
+            return "系统设置 " + k + ": "
+                + (old == Integer.MIN_VALUE ? "不存在" : String.valueOf(old))
+                + " → " + (now == Integer.MIN_VALUE ? "读不回" : String.valueOf(now));
+        } catch (McpToolSpec.McpError e) {
+            throw e;
+        } catch (Throwable t) {
+            throw new McpToolSpec.McpError(-32001, "写设置失败: " + t, "failed");
         }
     }
 

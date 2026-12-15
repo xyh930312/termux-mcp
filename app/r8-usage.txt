@@ -21723,6 +21723,8 @@ com.termux.app.mcp.McpCrash:
     private static final int KEEP
     private static final int TAIL_LOGS
     private void <init>()
+com.termux.app.mcp.McpDev:
+    private void <init>()
 com.termux.app.mcp.McpJobs:
     private static final int CAP
     private void <init>()
@@ -21731,6 +21733,9 @@ com.termux.app.mcp.McpKeepAliveService:
     private static final java.lang.String CHANNEL_ID_OLD
     private static final int NOTIFICATION_ID
     private static final long TICK_MS
+com.termux.app.mcp.McpNotify:
+    static final java.lang.String CHANNEL_ID
+    static final java.lang.String CHANNEL_NAME
 com.termux.app.mcp.McpPrefs:
     private static final java.lang.String FILE
     private void <init>()
@@ -21808,31 +21813,8 @@ com.termux.app.mcp.TermuxMcpServer:
     private static final java.lang.String DIR
     private static final java.lang.String TOKEN_FILE
     private void <init>()
-com.termux.app.mcp.TermuxToolHost$1
-com.termux.app.mcp.TermuxToolHost$2
 com.termux.app.mcp.TermuxToolHost:
-    private static final int MAX_FILE
-    private com.termux.shared.mcp.McpToolSpec$McpError blocked(java.lang.String)
-    private static java.lang.String canonical(java.lang.String)
-    private void checkDangerous(java.lang.String)
-    private void checkRoot(java.io.File)
-    private long clampTimeout(long)
-    private static void copyTree(java.nio.file.Path,java.nio.file.Path,boolean)
-    private static java.lang.String decodeUtf8(byte[])
-    private static boolean deleteTree(java.io.File)
-    private static java.lang.String hex(byte[])
-    private static long lstatSize(java.io.File)
-    private static java.lang.String probeOne(java.lang.String,long)
     public java.lang.String[] recentCalls()
-    private java.io.File requireFile(java.util.Map,java.lang.String)
-    private com.termux.app.mcp.McpJobs$Job requireJob(java.util.Map)
-    private com.termux.app.mcp.McpShell$Session requireSession(java.util.Map)
-    private static java.lang.String shellArg(java.lang.String)
-    private java.lang.String startPkgJob(java.lang.String,java.lang.String)
-    private static java.util.List strList(java.util.Map,java.lang.String)
-    private static java.lang.String tail(java.lang.String,int)
-    private static java.lang.String typeOf(java.io.File)
-    private static void zipTree(java.io.File,java.io.File)
 com.termux.app.mcp.TermuxWelcome:
     static final java.lang.String MOTD_ZH
     private void <init>()

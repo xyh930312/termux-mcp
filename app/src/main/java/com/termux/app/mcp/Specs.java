@@ -782,12 +782,19 @@ public final class Specs {
                     "enum", new Json.Raw(Json.arr("all", "battery", "thermal", "cpu", "screen", "net"))))))));
 
     public static final McpToolSpec dev_set = new McpToolSpec("dev_set",
-            "调硬件。volume=媒体音量（value 0-100），brightness=亮度（value 0-100，需「修改系统设置」授权，否则提示去 open_settings），torch=手电筒（value 非 0 开、0 关），vibrate=振动（ms 时长）。",
+            "调硬件。volume=调某路音量（value 0-100，stream 选 music/ring/notification/alarm/system/voice），brightness=亮度（value 0-100，需「修改系统设置」授权），torch=手电筒（value 非 0 开、0 关），vibrate=振动（ms），setting=直写 Settings.System（key + key_value）。",
             Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
                 "action", new Json.Raw(Json.obj("type", "string",
-                    "enum", new Json.Raw(Json.arr("volume", "brightness", "torch", "vibrate")))),
+                    "enum", new Json.Raw(Json.arr("volume", "brightness", "torch", "vibrate", "setting")))),
                 "value", new Json.Raw(Json.obj("type", "integer", "description", "0-100 的百分比；torch 用 1/0")),
-                "ms", new Json.Raw(Json.obj("type", "integer", "description", "vibrate 时长毫秒，默认 200"))))));
+                "ms", new Json.Raw(Json.obj("type", "integer", "description", "vibrate 时长毫秒，默认 200")),
+                "stream", new Json.Raw(Json.obj("type", "string",
+                    "enum", new Json.Raw(Json.arr("music", "ring", "notification", "alarm", "system", "voice")),
+                    "description", "volume 调哪一路，默认 music")),
+                "key", new Json.Raw(Json.obj("type", "string",
+                    "description", "action=setting 写哪个 Settings.System 键，如 volume_music")),
+                "key_value", new Json.Raw(Json.obj("type", "integer",
+                    "description", "action=setting 写入的整数值"))))));
 
     public static final McpToolSpec sensor = new McpToolSpec("sensor",
             "传感器。action=list 列全部（名字/类型/量程/精度/功耗）；action=read 读一次值，name 按名字模糊匹配（如「加速度」「光」），或 type 传数字类型；ms 是最长等待，默认 1000。",

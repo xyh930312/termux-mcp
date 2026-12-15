@@ -24,7 +24,8 @@ public final class DevTools {
         reg.register(make(Specs.dev_set, a -> Json.obj("result",
             McpDev.set(ctx.context, Json.str(a, "action", ""),
                 (int) Json.num(a, "value", 50), (int) Json.num(a, "ms", 0),
-                Json.str(a, "stream", "")))));
+                Json.str(a, "stream", ""), Json.str(a, "key", ""),
+                (int) Json.num(a, "key_value", 0)))));
 
         reg.register(make(Specs.sensor, a -> {
             String act = Json.str(a, "action", "list");
