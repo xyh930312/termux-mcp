@@ -131,6 +131,14 @@ public final class SpecSlim {
         DESC.put("logcat", "读本应用与 Termux 日志；lines/grep/level/self/clear。");
         DESC.put("open_settings", "打开权限页：overlay / app / battery / storage。");
         DESC.put("sys_info", "设备概况：型号、系统、SDK、ABI、核数、内存、空间、权限状态。");
+        DESC.put("dev_state", "设备状态：battery/thermal/cpu/screen/net，action=all 全给。");
+        DESC.put("dev_set", "调硬件：volume 音量 / brightness 亮度 / torch 手电筒 / vibrate 振动。");
+        DESC.put("sensor", "传感器：action=list 列表，action=read 按 name 或 type 读一次值。");
+        DESC.put("clip", "剪贴板：action=set 写入 text；action=get 读（后台读不到会提示）。");
+        DESC.put("location", "定位：action=last 缓存 / once 现取；provider=gps|network。");
+        DESC.put("app_fg", "当前前台应用包名，需「使用情况访问」权限。");
+        DESC.put("notify", "通知：action=list 读通知栏 / send 发一条 / cancel 撤回。");
+        DESC.put("media", "媒体控制：action=play/pause/next/prev/stop/state。");
     }
 
     private SpecSlim() {

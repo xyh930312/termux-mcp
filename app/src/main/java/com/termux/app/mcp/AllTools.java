@@ -31,6 +31,8 @@ public final class AllTools {
         new PkgTools(ctx).register(reg);
         new NetTools(ctx).register(reg);
         new SysTools(ctx).register(reg);
+        new DevTools(ctx).register(reg);
+        new NotifyTools(ctx).register(reg);
         return reg;
     }
 }

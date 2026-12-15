@@ -114,6 +114,19 @@ public final class SysTools {
                         android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                         android.net.Uri.parse("package:" + ctx.context.getPackageName()));
                     break;
+                case "notification_listener":
+                    intent = new android.content.Intent(
+                        "android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS");
+                    break;
+                case "usage":
+                    intent = new android.content.Intent(
+                        android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS);
+                    break;
+                case "write_settings":
+                    intent = new android.content.Intent(
+                        android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS,
+                        android.net.Uri.parse("package:" + ctx.context.getPackageName()));
+                    break;
                 case "storage":
                     intent = new android.content.Intent(
                         android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
