@@ -321,11 +321,23 @@ public final class McpDev {
 
     // ==================== dev_set ====================
 
-    public static String set(Context c, String action, int value, int ms) throws McpToolSpec.McpError {
+    public static String set(Context c, String action, int value, int ms, String stream)
+            throws McpToolSpec.McpError {
         if (c == null) throw new McpToolSpec.McpError(-32001, "没有 Context");
         String a = action == null ? "" : action.trim().toLowerCase(Locale.ROOT);
         switch (a) {
-            case "volume": return setVolume(c, value);
+            case "volume":
+                int st = AudioManager.STREAM_MUSIC;
+                String sn = stream == null ? "" : stream.trim().toLowerCase(Locale.ROOT);
+                switch (sn) {
+                    case "ring": st = AudioManager.STREAM_RING; break;
+                    case "notification": st = AudioManager.STREAM_NOTIFICATION; break;
+                    case "alarm": st = AudioManager.STREAM_ALARM; break;
+                    case "system": st = AudioManager.STREAM_SYSTEM; break;
+                    case "voice": st = AudioManager.STREAM_VOICE_CALL; break;
+                    default: break;
+                }
+                return setVolume(c, st, value);
             case "brightness": return setBrightness(c, value);
             case "torch": return setTorch(c, value > 0);
             case "vibrate": return vibrate(c, ms > 0 ? ms : 200);
@@ -335,30 +347,31 @@ public final class McpDev {
         }
     }
 
-    static String setVolume(Context c, int value) throws McpToolSpec.McpError {
+    static String setVolume(Context c, int stream, int value) throws McpToolSpec.McpError {
         AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
         if (am == null) throw new McpToolSpec.McpError(-32001, "拿不到 AudioManager", "unsupported");
-        int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-        int cur = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+        int max = am.getStreamMaxVolume(stream);
+        int cur = am.getStreamVolume(stream);
         int v = Math.max(0, Math.min(max, Math.round(value * max / 100f)));
         try {
-            am.setStreamVolume(AudioManager.STREAM_MUSIC, v, 0);
+            // 带 FLAG_SHOW_UI：部分 ROM 只放行「会弹音量条」的调整
+            am.setStreamVolume(stream, v, AudioManager.FLAG_SHOW_UI);
             Thread.sleep(120);
-            int now = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+            int now = am.getStreamVolume(stream);
             if (now != v) {
                 // 部分 ROM 会吞掉直接赋值，改用逐级 adjust 再试一次
                 int step = v > now ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER;
                 int guard = 0;
                 while (now != v && guard++ < 200) {
-                    am.adjustStreamVolume(AudioManager.STREAM_MUSIC, step, 0);
+                    am.adjustStreamVolume(stream, step, AudioManager.FLAG_SHOW_UI);
                     Thread.sleep(12);
-                    int next = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+                    int next = am.getStreamVolume(stream);
                     if (next == now) break;          // 系统不再响应，别死循环
                     now = next;
                 }
             }
             if (now != v) {
-                return "音量没改动（目标 " + v + "/" + max + "，实际仍 " + now + "）。"
+                return "音量没改动（stream=" + stream + "，目标 " + v + "/" + max + "，实际仍 " + now + "）。"
                     + "系统把媒体音量交给了自己的音量面板，第三方 setStreamVolume 被忽略；"
                     + "可以试着在前台播放音频时再调，或用 adb_shell input keyevent 24/25";
             }
