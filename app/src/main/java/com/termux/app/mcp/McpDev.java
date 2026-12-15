@@ -329,12 +329,12 @@ public final class McpDev {
             try {
                 long r1 = TrafficStats.getTotalRxBytes();
                 long t1 = TrafficStats.getTotalTxBytes();
-                Thread.sleep(300);
+                Thread.sleep(1000);
                 long r2 = TrafficStats.getTotalRxBytes();
                 long t2 = TrafficStats.getTotalTxBytes();
-                long dr = (r2 - r1) * 8 / 300;
-                long dt2 = (t2 - t1) * 8 / 300;
-                sb.append("实时速度: ↓ ").append(dr).append(" kbps  ↑ ").append(dt2).append(" kbps（300ms 采样）\n");
+                long dr = (r2 - r1) * 8 / 1000;
+                long dt2 = (t2 - t1) * 8 / 1000;
+                sb.append("实时速度: ↓ ").append(dr).append(" kbps  ↑ ").append(dt2).append(" kbps（1s 采样）\n");
             } catch (Throwable ignored) {}
         } catch (Throwable t) {
             sb.append("读取失败: ").append(t);
