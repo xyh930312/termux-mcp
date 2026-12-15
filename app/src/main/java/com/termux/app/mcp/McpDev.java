@@ -20,6 +20,7 @@ import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.media.AudioManager;
+import android.media.AudioTrack;
 import android.net.TrafficStats;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
@@ -353,11 +354,30 @@ public final class McpDev {
         int max = am.getStreamMaxVolume(stream);
         int cur = am.getStreamVolume(stream);
         int v = Math.max(0, Math.min(max, Math.round(value * max / 100f)));
+        // vivo 把 STREAM_MUSIC 锁死了；先试「占音频焦点 + 播静音」模拟正在播放
+        if (stream == AudioManager.STREAM_MUSIC) {
+            String viaFocus = musicWithFocus(am, v, max, cur);
+            if (viaFocus != null) return viaFocus;
+        }
         try {
             // 带 FLAG_SHOW_UI：部分 ROM 只放行「会弹音量条」的调整
             am.setStreamVolume(stream, v, AudioManager.FLAG_SHOW_UI);
             Thread.sleep(120);
             int now = am.getStreamVolume(stream);
+            if (now != v && stream == AudioManager.STREAM_MUSIC) {
+                // 最后一招：先申请音频焦点。部分 ROM 只允许正在占用音频输出的应用改媒体音量
+                AudioManager.OnAudioFocusChangeListener fl = new AudioManager.OnAudioFocusChangeListener() {
+                    public void onAudioFocusChange(int f) {}
+                };
+                int got = am.requestAudioFocus(fl, AudioManager.STREAM_MUSIC,
+                    AudioManager.AUDIOFOCUS_GAIN_TRANSIENT);
+                if (got == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+                    am.setStreamVolume(stream, v, AudioManager.FLAG_SHOW_UI);
+                    Thread.sleep(150);
+                    now = am.getStreamVolume(stream);
+                    try { am.abandonAudioFocus(fl); } catch (Throwable ignored) {}
+                }
+            }
             if (now != v) {
                 // 部分 ROM 会吞掉直接赋值，改用逐级 adjust 再试一次
                 int step = v > now ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER;
@@ -370,6 +390,25 @@ public final class McpDev {
                     now = next;
                 }
             }
+            if (now != v && Settings.System.canWrite(c)) {
+                // AudioManager 被拦时，改走系统设置：AudioService 监听 Settings 变化
+                String[] keys = {"volume_music_speaker", "volume_music", "volume_ring_speaker",
+                                 "volume_notification_speaker", "volume_alarm_speaker"};
+                for (String k : keys) {
+                    try {
+                        int oldVal = Settings.System.getInt(c.getContentResolver(), k, Integer.MIN_VALUE);
+                        if (oldVal == Integer.MIN_VALUE) continue;
+                        Settings.System.putInt(c.getContentResolver(), k, v);
+                        Thread.sleep(100);
+                        int after = Settings.System.getInt(c.getContentResolver(), k, Integer.MIN_VALUE);
+                        int am2 = am.getStreamVolume(stream);
+                        if (after == v) {
+                            return streamName(stream) + "音量 " + cur + " → " + am2
+                                + "（AudioManager 被拦，已直写系统设置 " + k + "=" + v + "）";
+                        }
+                    } catch (Throwable ignored) {}
+                }
+            }
             if (now != v) {
                 return "音量没改动（stream=" + stream + "，目标 " + v + "/" + max + "，实际仍 " + now + "）。"
                     + "系统把媒体音量交给了自己的音量面板，第三方 setStreamVolume 被忽略；"
@@ -378,6 +417,72 @@ public final class McpDev {
             return streamName(stream) + "音量 " + cur + " → " + now + "（满格 " + max + "，按 " + value + "% 换算）";
         } catch (Throwable t) {
             throw new McpToolSpec.McpError(-32001, "设置音量失败: " + t, "permission_denied");
+        }
+    }
+
+    /**
+     * 媒体音量的最后一条路：请求音频焦点并开一条静音 AudioTrack，
+     * 让系统认为媒体流正在输出，此时再改音量。部分 ROM 只放行这种状态。
+     */
+    static String musicWithFocus(AudioManager am, int v, int max, int cur) {
+        if (Build.VERSION.SDK_INT < 23) return null;
+        AudioTrack track = null;
+        boolean focused = false;
+        AudioManager.OnAudioFocusChangeListener l = new AudioManager.OnAudioFocusChangeListener() {
+            public void onAudioFocusChange(int f) {}
+        };
+        try {
+            android.media.AudioAttributes aa = new android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build();
+            if (Build.VERSION.SDK_INT >= 26) {
+                android.media.AudioFocusRequest req = new android.media.AudioFocusRequest.Builder(
+                    AudioManager.AUDIOFOCUS_GAIN_TRANSIENT).setAudioAttributes(aa).build();
+                focused = am.requestAudioFocus(req) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+            } else {
+                focused = am.requestAudioFocus(l, AudioManager.STREAM_MUSIC,
+                    AudioManager.AUDIOFOCUS_GAIN_TRANSIENT) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED;
+            }
+            if (!focused) return null;
+
+            android.media.AudioFormat fmt = new android.media.AudioFormat.Builder()
+                .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT)
+                .setSampleRate(44100)
+                .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO)
+                .build();
+            int min = AudioTrack.getMinBufferSize(44100,
+                android.media.AudioFormat.CHANNEL_OUT_MONO,
+                android.media.AudioFormat.ENCODING_PCM_16BIT);
+            int size = Math.max(min > 0 ? min : 4096, 4096);
+            track = new AudioTrack.Builder()
+                .setAudioAttributes(aa)
+                .setAudioFormat(fmt)
+                .setBufferSizeInBytes(size)
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .build();
+            track.play();
+            track.write(new byte[size], 0, size);
+            Thread.sleep(180);
+
+            am.setStreamVolume(AudioManager.STREAM_MUSIC, v,
+                AudioManager.FLAG_SHOW_UI | AudioManager.FLAG_PLAY_SOUND);
+            Thread.sleep(250);
+            int now = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+            if (now == v) {
+                return "媒体音量 " + cur + " → " + now + "（占用音频焦点并输出静音后写入成功）";
+            }
+            return null;
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            if (track != null) {
+                try { track.stop(); } catch (Throwable ignored) {}
+                try { track.release(); } catch (Throwable ignored) {}
+            }
+            if (focused) {
+                try { am.abandonAudioFocus(l); } catch (Throwable ignored) {}
+            }
         }
     }
 
