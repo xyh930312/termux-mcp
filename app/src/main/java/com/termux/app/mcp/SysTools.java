@@ -156,7 +156,12 @@ public final class SysTools {
             + "echo mem_avail_kb=$(awk '/MemAvailable/{print $2}' /proc/meminfo);"
             + "echo data_total_kb=$(df -k /data | awk 'NR==2{print $2}');"
             + "echo data_free_kb=$(df -k /data | awk 'NR==2{print $4}');"
-            + "echo prefix=$(echo $PREFIX)";
+            + "echo prefix=$(echo $PREFIX);"
+            + "echo kernel=$(uname -r);"
+            + "echo baseband=$(getprop gsm.version.baseband);"
+            + "echo security_patch=$(getprop ro.build.version.security_patch);"
+            + "echo build_id=$(getprop ro.build.display.id);"
+            + "echo soc=$(getprop ro.soc.model);";
         try {
             McpShell.Result r = McpShell.exec(cmd, 15000);
             java.util.LinkedHashMap<String, Object> m = new java.util.LinkedHashMap<>();

@@ -72,9 +72,14 @@ public final class McpDev {
         if (a.equals("all") || a.equals("thermal")) sb.append(thermal(c)).append('\n');
         if (a.equals("all") || a.equals("cpu")) sb.append(cpu()).append('\n');
         if (a.equals("all") || a.equals("screen")) sb.append(screen(c)).append('\n');
-        if (a.equals("all") || a.equals("net")) sb.append(net(c));
+        if (a.equals("all") || a.equals("net")) sb.append(net(c)).append('\n');
+        if (a.equals("all") || a.equals("mem")) sb.append(mem()).append('\n');
+        if (a.equals("all") || a.equals("storage")) sb.append(storage()).append('\n');
+        if (a.equals("all") || a.equals("audio")) sb.append(audio(c));
         String out = sb.toString().trim();
-        return out.isEmpty() ? "不认识的 action=" + action + "（battery/thermal/cpu/screen/net/all）" : out;
+        return out.isEmpty()
+            ? "不认识的 action=" + action + "（battery/thermal/cpu/screen/net/mem/storage/audio/all）"
+            : out.replaceAll("\\n{2,}", "\n").trim();
     }
 
     /** 电池：粘性广播拿当前值，不需要常驻监听。 */
@@ -97,6 +102,8 @@ public final class McpDev {
             sb.append("健康: ").append(healthText(health)).append('\n');
             if (temp > 0) sb.append("电池温度: ").append(temp / 10.0).append("℃\n");
             if (volt > 0) sb.append("电压: ").append(volt).append(" mV\n");
+            int cyc = it.getIntExtra("android.os.extra.CYCLE_COUNT", -1);
+            if (cyc > 0) sb.append("循环次数: ").append(cyc).append(" 次\n");
             BatteryManager bm = (BatteryManager) c.getSystemService(Context.BATTERY_SERVICE);
             if (bm != null) {
                 int cur = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW);
@@ -261,6 +268,15 @@ public final class McpDev {
                 if (Build.VERSION.SDK_INT >= 23) {
                     float rate = wm.getDefaultDisplay().getMode().getRefreshRate();
                     sb.append("刷新率: ").append(String.format(Locale.ROOT, "%.1f", rate)).append(" Hz\n");
+                    try {
+                        java.util.TreeSet<Integer> rs = new java.util.TreeSet<>();
+                        for (android.view.Display.Mode m : wm.getDefaultDisplay().getSupportedModes()) {
+                            rs.add(Math.round(m.getRefreshRate()));
+                        }
+                        StringBuilder rb = new StringBuilder();
+                        for (int r : rs) { if (rb.length() > 0) rb.append("/"); rb.append(r); }
+                        if (rb.length() > 0) sb.append("支持刷新率: ").append(rb).append(" Hz\n");
+                    } catch (Throwable ignored) {}
                 }
             }
             ContentResolver cr = c.getContentResolver();
@@ -310,6 +326,16 @@ public final class McpDev {
             long tx = TrafficStats.getTotalTxBytes();
             if (rx > 0) sb.append("累计接收: ").append(mb(rx)).append(" MB\n");
             if (tx > 0) sb.append("累计发送: ").append(mb(tx)).append(" MB\n");
+            try {
+                long r1 = TrafficStats.getTotalRxBytes();
+                long t1 = TrafficStats.getTotalTxBytes();
+                Thread.sleep(300);
+                long r2 = TrafficStats.getTotalRxBytes();
+                long t2 = TrafficStats.getTotalTxBytes();
+                long dr = (r2 - r1) * 8 / 300;
+                long dt2 = (t2 - t1) * 8 / 300;
+                sb.append("实时速度: ↓ ").append(dr).append(" kbps  ↑ ").append(dt2).append(" kbps（300ms 采样）\n");
+            } catch (Throwable ignored) {}
         } catch (Throwable t) {
             sb.append("读取失败: ").append(t);
         }
@@ -520,6 +546,100 @@ public final class McpDev {
         } catch (Throwable t) {
             throw new McpToolSpec.McpError(-32001, "写设置失败: " + t, "failed");
         }
+    }
+
+    static String mem() {
+        StringBuilder sb = new StringBuilder("[内存]\n");
+        try {
+            java.util.LinkedHashMap<String, Long> m = new java.util.LinkedHashMap<>();
+            java.io.BufferedReader br = new java.io.BufferedReader(new java.io.FileReader("/proc/meminfo"));
+            String line;
+            while ((line = br.readLine()) != null) {
+                int i = line.indexOf(':');
+                if (i <= 0) continue;
+                String[] p = line.substring(i + 1).trim().split("\\s+");
+                if (p.length < 1) continue;
+                try { m.put(line.substring(0, i).trim(), Long.parseLong(p[0])); } catch (Throwable ignored) {}
+            }
+            br.close();
+            Long total = m.get("MemTotal"), avail = m.get("MemAvailable"), cached = m.get("Cached"),
+                 buffers = m.get("Buffers"), st = m.get("SwapTotal"), sf = m.get("SwapFree");
+            if (total != null && total > 0) {
+                sb.append("总内存: ").append(total / 1024).append(" MB\n");
+                if (avail != null) {
+                    sb.append("可用: ").append(avail / 1024).append(" MB（")
+                      .append(avail * 100 / total).append("%）\n");
+                }
+            }
+            if (cached != null) sb.append("缓存: ").append(cached / 1024).append(" MB\n");
+            if (buffers != null) sb.append("缓冲: ").append(buffers / 1024).append(" MB\n");
+            if (st != null && st > 0 && sf != null) {
+                sb.append("Swap: ").append((st - sf) / 1024).append(" / ").append(st / 1024).append(" MB\n");
+            }
+            try {
+                String z = readText(new java.io.File("/sys/block/zram0/disksize")).trim();
+                if (!z.isEmpty()) {
+                    sb.append("ZRAM: ").append(Long.parseLong(z) / 1024 / 1024).append(" MB\n");
+                }
+            } catch (Throwable ignored) {}
+        } catch (Throwable t) {
+            sb.append("读取失败: ").append(t).append('\n');
+        }
+        return sb.toString().trim();
+    }
+
+    static String storage() {
+        StringBuilder sb = new StringBuilder("[存储]\n");
+        part(sb, "/data", "应用数据");
+        part(sb, "/storage/emulated/0", "内部存储");
+        part(sb, "/system", "系统分区");
+        return sb.toString().trim();
+    }
+
+    private static void part(StringBuilder sb, String path, String name) {
+        try {
+            android.os.StatFs fs = new android.os.StatFs(path);
+            long total = fs.getTotalBytes();
+            long free = fs.getAvailableBytes();
+            if (total <= 0) return;
+            sb.append(name).append(": 已用 ").append(gb(total - free)).append(" / ")
+              .append(gb(total)).append(" GB（剩 ").append(free * 100 / total).append("%）\n");
+        } catch (Throwable ignored) {}
+    }
+
+    private static String gb(long bytes) {
+        return String.format(Locale.ROOT, "%.1f", bytes / 1024.0 / 1024 / 1024);
+    }
+
+    static String audio(Context c) {
+        StringBuilder sb = new StringBuilder("[音频]\n");
+        AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+        if (am != null) {
+            int[] streams = {AudioManager.STREAM_MUSIC, AudioManager.STREAM_RING,
+                AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_ALARM,
+                AudioManager.STREAM_SYSTEM, AudioManager.STREAM_VOICE_CALL};
+            for (int st : streams) {
+                try {
+                    sb.append(streamName(st)).append(": ")
+                      .append(am.getStreamVolume(st)).append("/")
+                      .append(am.getStreamMaxVolume(st)).append('\n');
+                } catch (Throwable ignored) {}
+            }
+        }
+        try {
+            android.app.NotificationManager nm =
+                (android.app.NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null && Build.VERSION.SDK_INT >= 23) {
+                int f = nm.getCurrentInterruptionFilter();
+                sb.append("勿扰: ").append(f == android.app.NotificationManager.INTERRUPTION_FILTER_ALL ? "关" : "开").append('\n');
+            }
+        } catch (Throwable ignored) {}
+        try {
+            int air = android.provider.Settings.Global.getInt(c.getContentResolver(),
+                android.provider.Settings.Global.AIRPLANE_MODE_ON, 0);
+            sb.append("飞行模式: ").append(air == 1 ? "开" : "关").append('\n');
+        } catch (Throwable ignored) {}
+        return sb.toString().trim();
     }
 
     static String streamName(int stream) {

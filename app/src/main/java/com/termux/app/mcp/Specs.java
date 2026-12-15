@@ -776,10 +776,11 @@ public final class Specs {
     // ---------------- 设备自身能力：dev_state / dev_set / sensor / clip / location / app_fg ----------------
 
     public static final McpToolSpec dev_state = new McpToolSpec("dev_state",
-            "看设备状态。battery=电量/电池温度/电流/健康，thermal=各温区温度，cpu=每核频率与使用率，screen=分辨率/刷新率/亮度/锁屏，net=WiFi/信号/IP/流量；action=all（默认）一次全给。",
+            "看设备状态。battery=电量/温度/电流/健康/循环次数，thermal=各温区温度，cpu=每核频率与使用率，screen=分辨率/刷新率/亮度/锁屏/支持的刷新率，net=WiFi/信号/IP/流量/实时速度，mem=内存明细（缓存/Swap/ZRAM），storage=各分区占用，audio=各流音量/勿扰/飞行模式；action=all（默认）一次全给。",
             Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
                 "action", new Json.Raw(Json.obj("type", "string",
-                    "enum", new Json.Raw(Json.arr("all", "battery", "thermal", "cpu", "screen", "net"))))))));
+                    "enum", new Json.Raw(Json.arr("all", "battery", "thermal", "cpu", "screen",
+                        "net", "mem", "storage", "audio"))))))));
 
     public static final McpToolSpec dev_set = new McpToolSpec("dev_set",
             "调硬件。volume=调某路音量（value 0-100，stream 选 music/ring/notification/alarm/system/voice），brightness=亮度（value 0-100，需「修改系统设置」授权），torch=手电筒（value 非 0 开、0 关），vibrate=振动（ms），setting=直写 Settings.System（key + key_value）。",
