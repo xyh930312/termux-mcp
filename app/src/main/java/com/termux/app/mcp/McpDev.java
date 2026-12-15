@@ -399,13 +399,14 @@ public final class McpDev {
                         int oldVal = Settings.System.getInt(c.getContentResolver(), k, Integer.MIN_VALUE);
                         if (oldVal == Integer.MIN_VALUE) continue;
                         Settings.System.putInt(c.getContentResolver(), k, v);
-                        Thread.sleep(100);
-                        int after = Settings.System.getInt(c.getContentResolver(), k, Integer.MIN_VALUE);
+                        Thread.sleep(150);
                         int am2 = am.getStreamVolume(stream);
-                        if (after == v) {
+                        if (am2 == v) {
                             return streamName(stream) + "音量 " + cur + " → " + am2
                                 + "（AudioManager 被拦，已直写系统设置 " + k + "=" + v + "）";
                         }
+                        // 写了设置但 AudioService 没同步：回滚，否则重启后音量会被这个值带偏
+                        try { Settings.System.putInt(c.getContentResolver(), k, oldVal); } catch (Throwable ignored) {}
                     } catch (Throwable ignored) {}
                 }
             }
