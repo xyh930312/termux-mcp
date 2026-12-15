@@ -75,6 +75,11 @@ public final class McpAdb {
         return new McpToolSpec.McpError(code, msg);
     }
 
+    /** 带语义分类的同款，kind 取值见 {@link McpToolSpec.McpError#kindOrDefault()}。 */
+    private static McpToolSpec.McpError err(int code, String msg, String kind) {
+        return new McpToolSpec.McpError(code, msg, kind);
+    }
+
     private static void ensure(Context c) {
         if (c != null) app = c.getApplicationContext();
         if (um == null && app != null) um = (UsbManager) app.getSystemService(Context.USB_SERVICE);
@@ -88,7 +93,7 @@ public final class McpAdb {
     }
 
     private static void send(int cmd, int a0, int a1, byte[] data) throws McpToolSpec.McpError {
-        if (conn == null || epOut == null) throw err(-32001, "还没连上，先 adb_connect");
+        if (conn == null || epOut == null) throw err(-32001, "还没连上，先 adb_connect", "not_connected");
         int len = data == null ? 0 : data.length;
         ByteBuffer b = ByteBuffer.allocate(24 + len).order(ByteOrder.LITTLE_ENDIAN);
         b.putInt(cmd);
@@ -116,7 +121,7 @@ public final class McpAdb {
         long deadline = System.currentTimeMillis() + Math.max(500, timeoutMs);
         while (got < n) {
             int left = (int) (deadline - System.currentTimeMillis());
-            if (left <= 0) throw err(-32001, "读超时（已收 " + got + "/" + n + " 字节）");
+            if (left <= 0) throw err(-32001, "读超时（已收 " + got + "/" + n + " 字节）", "timeout");
             int want = Math.min(MAXDATA, n - got);
             byte[] buf = new byte[want];
             int r = conn.bulkTransfer(epIn, buf, want, left);
@@ -339,7 +344,7 @@ public final class McpAdb {
     public static synchronized String connect(Context c, int deviceId, int timeoutMs)
         throws McpToolSpec.McpError {
         ensure(c);
-        if (um == null) throw err(-32001, "拿不到 UsbManager");
+        if (um == null) throw err(-32001, "拿不到 UsbManager", "unsupported");
         UsbDevice target = null;
         UsbInterface targetIf = null;
         // 第一轮按 device_id 精确匹配；失败则第二轮忽略 id。
@@ -370,7 +375,7 @@ public final class McpAdb {
         }
         closeQuiet();
         UsbDeviceConnection nc = um.openDevice(target);
-        if (nc == null) throw err(-32001, "openDevice 返回 null");
+        if (nc == null) throw err(-32001, "openDevice 返回 null", "not_connected");
         if (!nc.claimInterface(targetIf, true)) {
             nc.close();
             throw err(-32001, "claim ADB 接口失败（可能被系统 adbd 占用）");
@@ -455,7 +460,7 @@ public final class McpAdb {
             }
         }
         trace("== handshake end without CNXN");
-        throw err(-32001, "握手超时：对方没回应。检查是否开了 USB 调试，或手机上是否有未确认的授权弹窗");
+        throw err(-32001, "握手超时：对方没回应。检查是否开了 USB 调试，或手机上是否有未确认的授权弹窗", "timeout");
     }
 
     private static String requestPermission(UsbDevice d, int timeoutMs) {
@@ -543,7 +548,7 @@ public final class McpAdb {
                     if (f.a1 == lid) throw err(-32001, "流被对方关闭");
                 }
             }
-            throw err(-32001, "等 OKAY 超时");
+            throw err(-32001, "等 OKAY 超时", "timeout");
         }
 
         void write(byte[] data, int timeoutMs) throws McpToolSpec.McpError {
@@ -576,7 +581,7 @@ public final class McpAdb {
                         throw err(-32001, "流被对方关闭");
                     }
                 }
-                if (!acked) throw err(-32001, "写流等待 OKAY 超时");
+                if (!acked) throw err(-32001, "写流等待 OKAY 超时", "timeout");
             }
         }
 
@@ -636,7 +641,7 @@ public final class McpAdb {
     // ------------------------------------------------------------ shell
 
     public static String shell(String cmd, int timeoutMs) throws McpToolSpec.McpError {
-        if (conn == null) throw err(-32001, "还没连上，先 adb_connect");
+        if (conn == null) throw err(-32001, "还没连上，先 adb_connect", "not_connected");
         reap();
         int lid = nextId++;
         String payload = cmd.startsWith("shell:") ? cmd : "shell:" + cmd;

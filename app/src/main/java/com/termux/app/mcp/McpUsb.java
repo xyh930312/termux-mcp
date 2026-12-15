@@ -85,11 +85,16 @@ public final class McpUsb {
         return new McpToolSpec.McpError(code, msg);
     }
 
+    /** 带语义分类的同款，kind 取值见 {@link McpToolSpec.McpError#kindOrDefault()}。 */
+    private static McpToolSpec.McpError err(int code, String msg, String kind) {
+        return new McpToolSpec.McpError(code, msg, kind);
+    }
+
     // ------------------------------------------------------------ 枚举
 
     public static String list(Context c) throws McpToolSpec.McpError {
         ensure(c);
-        if (um == null) throw err(-32001, "拿不到 UsbManager");
+        if (um == null) throw err(-32001, "拿不到 UsbManager", "unsupported");
         List<String> items = new ArrayList<>();
         for (UsbDevice d : um.getDeviceList().values()) {
             items.add(one(d, um.hasPermission(d)));
@@ -159,7 +164,7 @@ public final class McpUsb {
     public static String open(Context c, long deviceId, int vid, int pid, int timeoutMs)
         throws McpToolSpec.McpError {
         ensure(c);
-        if (um == null) throw err(-32001, "拿不到 UsbManager");
+        if (um == null) throw err(-32001, "拿不到 UsbManager", "unsupported");
         UsbDevice target = null;
         for (UsbDevice d : um.getDeviceList().values()) {
             if (deviceId >= 0 && d.getDeviceId() == deviceId) {
@@ -181,7 +186,7 @@ public final class McpUsb {
         }
         close();
         UsbDeviceConnection nc = um.openDevice(target);
-        if (nc == null) throw err(-32001, "openDevice 返回 null（设备可能被系统占用，或已被拔出）");
+        if (nc == null) throw err(-32001, "openDevice 返回 null（设备可能被系统占用，或已被拔出）", "not_connected");
         dev = target;
         conn = nc;
         claimed.clear();
@@ -279,7 +284,7 @@ public final class McpUsb {
     }
 
     private static UsbDeviceConnection requireConn() throws McpToolSpec.McpError {
-        if (conn == null || dev == null) throw err(-32001, "还没打开设备，先 usb_open");
+        if (conn == null || dev == null) throw err(-32001, "还没打开设备，先 usb_open", "not_connected");
         return conn;
     }
 
@@ -303,7 +308,7 @@ public final class McpUsb {
     }
 
     private static UsbEndpoint findEp(int endpoint) throws McpToolSpec.McpError {
-        if (dev == null) throw err(-32001, "还没打开设备，先 usb_open");
+        if (dev == null) throw err(-32001, "还没打开设备，先 usb_open", "not_connected");
         for (int i = 0; i < dev.getInterfaceCount(); i++) {
             UsbInterface itf = dev.getInterface(i);
             for (int j = 0; j < itf.getEndpointCount(); j++) {

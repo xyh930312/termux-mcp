@@ -52,8 +52,8 @@ public final class FsTools {
 
     public String fsRead(Map<String, Object> args) throws McpToolSpec.McpError {
         File f = ctx.requireFile(args, "path");
-        if (!f.exists()) throw new McpToolSpec.McpError(-32001, "文件不存在: " + TermuxEnv.pretty(f.getPath()));
-        if (!f.isFile()) throw new McpToolSpec.McpError(-32001, "不是普通文件: " + TermuxEnv.pretty(f.getPath()));
+        if (!f.exists()) throw new McpToolSpec.McpError(-32001, "文件不存在: " + TermuxEnv.pretty(f.getPath()), "not_found");
+        if (!f.isFile()) throw new McpToolSpec.McpError(-32001, "不是普通文件: " + TermuxEnv.pretty(f.getPath()), "not_found");
 
         String mode = Json.str(args, "mode", "auto");
         long offset = Json.num(args, "offset", 0);
@@ -118,15 +118,15 @@ public final class FsTools {
     public String fsList(Map<String, Object> args) throws McpToolSpec.McpError {
         File dir = ctx.requireFile(args, "path");
         if (!dir.exists()) {
-            throw new McpToolSpec.McpError(-32001, "目录不存在: " + TermuxEnv.pretty(dir.getPath()));
+            throw new McpToolSpec.McpError(-32001, "目录不存在: " + TermuxEnv.pretty(dir.getPath()), "not_found");
         }
         // 以前这里还要求 !isSymbolicLink，结果 /sdcard（指向 /storage/emulated/0）被判成"不是目录"。
         // 软链安全性由 checkRoot 按规范路径把关，不该在这一层拦。
         if (!dir.isDirectory()) {
-            throw new McpToolSpec.McpError(-32001, "不是目录: " + TermuxEnv.pretty(dir.getPath()));
+            throw new McpToolSpec.McpError(-32001, "不是目录: " + TermuxEnv.pretty(dir.getPath()), "not_found");
         }
         if (!dir.canRead()) {
-            throw new McpToolSpec.McpError(-32001, "没有读取权限: " + TermuxEnv.pretty(dir.getPath()));
+            throw new McpToolSpec.McpError(-32001, "没有读取权限: " + TermuxEnv.pretty(dir.getPath()), "permission_denied");
         }
 
         int limit = (int) Math.max(1, Json.num(args, "limit", 200));
@@ -152,7 +152,7 @@ public final class FsTools {
     public String fsStat(Map<String, Object> args) throws McpToolSpec.McpError {
         File f = ctx.requireFile(args, "path");
         if (!f.exists() && !Files.isSymbolicLink(f.toPath())) {
-            throw new McpToolSpec.McpError(-32001, "路径不存在: " + TermuxEnv.pretty(f.getPath()));
+            throw new McpToolSpec.McpError(-32001, "路径不存在: " + TermuxEnv.pretty(f.getPath()), "not_found");
         }
         String perms = "";
         try {
@@ -172,7 +172,7 @@ public final class FsTools {
         File f = ctx.requireFile(args, "path");
         boolean recursive = Json.bool(args, "recursive", false);
         if (!f.exists() && !Files.isSymbolicLink(f.toPath())) {
-            throw new McpToolSpec.McpError(-32001, "路径不存在: " + TermuxEnv.pretty(f.getPath()));
+            throw new McpToolSpec.McpError(-32001, "路径不存在: " + TermuxEnv.pretty(f.getPath()), "not_found");
         }
         boolean ok;
         if (Files.isSymbolicLink(f.toPath())) {
@@ -198,7 +198,7 @@ public final class FsTools {
         File to = ctx.requireFile(args, "to");
         boolean overwrite = Json.bool(args, "overwrite", false);
         if (!from.exists() && !Files.isSymbolicLink(from.toPath())) {
-            throw new McpToolSpec.McpError(-32001, "源不存在: " + TermuxEnv.pretty(from.getPath()));
+            throw new McpToolSpec.McpError(-32001, "源不存在: " + TermuxEnv.pretty(from.getPath()), "not_found");
         }
         if (to.exists() && !overwrite) {
             throw new McpToolSpec.McpError(-32602,
@@ -235,7 +235,7 @@ public final class FsTools {
     public String fsFind(Map<String, Object> args) throws McpToolSpec.McpError {
         File root = ctx.requireFile(args, "path");
         if (!root.isDirectory()) {
-            throw new McpToolSpec.McpError(-32001, "不是目录: " + TermuxEnv.pretty(root.getPath()));
+            throw new McpToolSpec.McpError(-32001, "不是目录: " + TermuxEnv.pretty(root.getPath()), "not_found");
         }
         String pattern = Json.str(args, "pattern", "*");
         final java.nio.file.PathMatcher matcher;
@@ -330,7 +330,7 @@ public final class FsTools {
         File to = ctx.requireFile(args, "to");
         boolean overwrite = Json.bool(args, "overwrite", false);
         if (!from.exists() && !Files.isSymbolicLink(from.toPath())) {
-            throw new McpToolSpec.McpError(-32001, "源不存在: " + TermuxEnv.pretty(from.getPath()));
+            throw new McpToolSpec.McpError(-32001, "源不存在: " + TermuxEnv.pretty(from.getPath()), "not_found");
         }
         if (to.exists() && !overwrite) {
             throw new McpToolSpec.McpError(-32602,

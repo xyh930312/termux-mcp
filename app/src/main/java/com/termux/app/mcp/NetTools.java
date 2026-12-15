@@ -121,7 +121,7 @@ public final class NetTools {
         }
 
         if (!src.exists()) {
-            throw new McpToolSpec.McpError(-32001, "源不存在: " + TermuxEnv.pretty(src.getPath()));
+            throw new McpToolSpec.McpError(-32001, "源不存在: " + TermuxEnv.pretty(src.getPath()), "not_found");
         }
         File out = ctx.requireFile(args, "out");
         File parent = out.getParentFile();

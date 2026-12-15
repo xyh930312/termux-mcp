@@ -63,6 +63,9 @@ public final class McpToolSpec {
                 case -32602: return "invalid_argument";
                 case -32601: return "unknown_tool";
                 case -32700: return "parse_error";
+                // ADB 域自己的细分码，语义比 -32001 明确，直接映射
+                case -32003: return "not_connected";
+                case -32004: return "not_found";
                 default: return "failed";
             }
         }
