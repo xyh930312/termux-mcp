@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 取自设计稿 termux-mcp-screens.html 的变量表，别单独改某一个色 -->
+    <color name="mcp_bg">#0B0E0C</color>
+    <color name="mcp_page">#070908</color>
+    <color name="mcp_card">#151917</color>
+    <color name="mcp_card_deep">#0F1210</color>
+    <color name="mcp_surface3">#1C201D</color>
+    <color name="mcp_line">#242A25</color>
+    <color name="mcp_line2">#1D221E</color>
+    <color name="mcp_text">#E8EEE9</color>
+    <color name="mcp_text_dim">#98A29A</color>
+    <color name="mcp_text_faint">#626D64</color>
+    <color name="mcp_text_title">#DCE4DD</color>
+    <color name="mcp_accent">#3DDC84</color>
+    <color name="mcp_accent2">#7CF0AC</color>
+    <color name="mcp_accent_bg">#141F19</color>
+    <color name="mcp_warn">#E2B45C</color>
+    <color name="mcp_icon">#98A29A</color>
+</resources>

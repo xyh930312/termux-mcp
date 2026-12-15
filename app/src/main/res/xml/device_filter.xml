@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  匹配任意 ADB 设备接口（class=255 / subclass=66 / protocol=1），
+  不写死厂商：荣耀 BSN-AN00 是 0x339b:0x107d，但换别的机器一样能被认出来。
+  声明这个文件后，系统会允许用户把本应用设为该设备的默认打开方，
+  之后 UsbManager 的授权就变成静默通过，不再每次弹窗。
+-->
+<resources>
+    <usb-device class="255" subclass="66" protocol="1" />
+</resources>

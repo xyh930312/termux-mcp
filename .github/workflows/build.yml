@@ -1,0 +1,111 @@
+name: Build release APK
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+    inputs:
+      abi:
+        description: 'Target ABI (arm64-v8a / armeabi-v7a / x86 / x86_64)'
+        required: false
+        default: 'arm64-v8a'
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle', '**/*.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Fetch Termux bootstrap archives
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/cpp
+          gh release download bootstrap-v1 \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern 'bootstrap-*.zip' \
+            --dir app/src/main/cpp
+          ls -lh app/src/main/cpp/
+
+      - name: Configure signing material
+        run: |
+          set -euo pipefail
+          if [ -n "${KEYSTORE_B64:-}" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > app/testkey_untrusted.jks
+            echo "keystore restored from secret"
+          else
+            echo "using keystore committed in repo (test key)"
+          fi
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+
+      - name: Build release
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Verify signature
+        run: |
+          set -euo pipefail
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          "$BT/apksigner" verify --print-certs "$APK"
+
+      - name: Show artifact info
+        run: |
+          set -euo pipefail
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          ls -lh "$APK"
+          "$ANDROID_HOME"/build-tools/*/aapt2 dump badging "$APK" 2>/dev/null | head -3 || true
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: termux-mcp-apk-${{ github.sha }}
+          path: app/build/outputs/apk/release/*.apk
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          gh release create "$TAG" \
+            app/build/outputs/apk/release/*.apk \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "termux-mcp ${TAG#v}" \
+            --notes "自动化构建：commit ${GITHUB_SHA:0:7}
+
+          - versionCode 1082 / versionName 0.118.3
+          - 119 个 MCP 工具
+          - 签名：仓库内 testkey_untrusted.jks"
