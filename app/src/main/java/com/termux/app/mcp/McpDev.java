@@ -375,9 +375,21 @@ public final class McpDev {
                     + "系统把媒体音量交给了自己的音量面板，第三方 setStreamVolume 被忽略；"
                     + "可以试着在前台播放音频时再调，或用 adb_shell input keyevent 24/25";
             }
-            return "媒体音量 " + cur + " → " + now + "（满格 " + max + "，按 " + value + "% 换算）";
+            return streamName(stream) + "音量 " + cur + " → " + now + "（满格 " + max + "，按 " + value + "% 换算）";
         } catch (Throwable t) {
             throw new McpToolSpec.McpError(-32001, "设置音量失败: " + t, "permission_denied");
+        }
+    }
+
+    static String streamName(int stream) {
+        switch (stream) {
+            case AudioManager.STREAM_MUSIC: return "媒体";
+            case AudioManager.STREAM_RING: return "铃声";
+            case AudioManager.STREAM_NOTIFICATION: return "通知";
+            case AudioManager.STREAM_ALARM: return "闹钟";
+            case AudioManager.STREAM_SYSTEM: return "系统";
+            case AudioManager.STREAM_VOICE_CALL: return "通话";
+            default: return "流" + stream;
         }
     }
 
@@ -392,7 +404,8 @@ public final class McpDev {
             int now = Settings.System.getInt(cr, Settings.System.SCREEN_BRIGHTNESS, -1);
             if (!ok || Math.abs(now - v) > 2) {
                 return "写入被系统拦下（当前 " + now + "/255）。需要「修改系统设置」权限："
-                    + "调 open_settings target=write_settings 授权后重试";
+                    + "调 open_settings target=write_settings 会跳到该系统页，"
+                    + "或手动走 设置 → 应用 → 特殊应用权限 → 修改系统设置 → Termux";
             }
             return "亮度已设为 " + value + "%（" + v + "/255）";
         } catch (Throwable t) {
