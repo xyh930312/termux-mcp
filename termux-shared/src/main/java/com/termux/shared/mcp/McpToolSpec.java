@@ -31,14 +31,40 @@ public final class McpToolSpec {
         String[] recentCalls();
     }
 
-    /** JSON-RPC 错误码：-32602 参数错，-32001 工具执行失败，-32601 未知工具。 */
+    /**
+     * JSON-RPC 错误码：-32602 参数错，-32001 工具执行失败，-32601 未知工具。
+     *
+     * <p>{@code kind} 是比 code 细一层的语义分类：{@code -32001} 同一个码既可能是
+     * "被安全策略拦下"，也可能是"文件读不出来"。客户端需要区分"该停下来问人"
+     * 还是"换个路径重试"。老调用点不传 kind 时按 code 推断，最终输出到
+     * JSON-RPC 的 {@code error.data.kind}，不新增错误码、老客户端不受影响。</p>
+     */
     public static final class McpError extends Exception {
 
         public final int code;
 
+        /** 语义分类：blocked / out_of_root / not_found / invalid_argument / unknown_tool / failed。可为 null。 */
+        public final String kind;
+
         public McpError(int code, String message) {
+            this(code, message, null);
+        }
+
+        public McpError(int code, String message, String kind) {
             super(message);
             this.code = code;
+            this.kind = kind;
+        }
+
+        /** 显式 kind 优先；否则按 code 推一个兜底分类，保证每个错误都带 kind。 */
+        public String kindOrDefault() {
+            if (kind != null) return kind;
+            switch (code) {
+                case -32602: return "invalid_argument";
+                case -32601: return "unknown_tool";
+                case -32700: return "parse_error";
+                default: return "failed";
+            }
         }
     }
 }

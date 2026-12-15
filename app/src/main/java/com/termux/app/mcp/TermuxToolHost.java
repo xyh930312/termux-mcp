@@ -153,11 +153,11 @@ public final class TermuxToolHost implements McpToolSpec.Host {
 
     private String callToolInner(String name, Map<String, Object> args) throws McpToolSpec.McpError {
         if (context != null && McpPrefs.getDisabledTools(context).contains(name)) {
-            throw new McpToolSpec.McpError(-32602, "工具已停用: " + name);
+            throw new McpToolSpec.McpError(-32602, "工具已停用: " + name, "disabled");
         }
         Tool tool = registry.get(name);
         if (tool != null) return tool.call(args);
-        throw new McpToolSpec.McpError(-32601, "未知工具: " + name);
+        throw new McpToolSpec.McpError(-32601, "未知工具: " + name, "unknown_tool");
     }
 
     /** 三处构造 host 的地方都该用这一份，否则工具清单和实际可访问范围又会不一致。 */

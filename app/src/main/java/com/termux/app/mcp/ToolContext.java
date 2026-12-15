@@ -158,7 +158,7 @@ public final class ToolContext {
 
     public McpToolSpec.McpError blocked(String what) {
         return new McpToolSpec.McpError(-32001, "已拦截高危操作：" + what
-            + "。这是防手滑，不是安全边界；确要执行请在设置里打开「允许高危命令」。");
+            + "。这是防手滑，不是安全边界；确要执行请在设置里打开「允许高危命令」。", "blocked");
     }
 
     public McpShell.Session requireSession(Map<String, Object> args) throws McpToolSpec.McpError {
@@ -187,7 +187,7 @@ public final class ToolContext {
             if (real.equals(rr) || real.startsWith(rr.endsWith("/") ? rr : rr + "/")) return;
         }
         throw new McpToolSpec.McpError(-32001, "路径越界: " + TermuxEnv.pretty(f.getPath())
-            + "\n允许的范围: " + android.text.TextUtils.join("、", roots));
+            + "\n允许的范围: " + android.text.TextUtils.join("、", roots), "out_of_root");
     }
 
     public static String canonical(String p) {

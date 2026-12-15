@@ -232,7 +232,7 @@ public final class HttpMcpServer {
                         + "；检查客户端的 TOK 是否与 App 里一致");
                     authRejects.set(0);
                 }
-                writeJson(out, 401, errorBody(null, -32001, "unauthorized"));
+                writeJson(out, 401, errorBody(null, -32001, "unauthorized", "unauthorized"));
                 return;
             }
 
@@ -278,7 +278,7 @@ public final class HttpMcpServer {
                 failures.incrementAndGet();
                 logger.log(e.code == -32601 ? "warn" : "error",
                     "RPC " + rpcMethod + " 失败 [" + e.code + "]: " + e.getMessage());
-                writeJson(out, 200, errorBody(id, e.code, e.getMessage()));
+                writeJson(out, 200, errorBody(id, e.code, e.getMessage(), e.kindOrDefault()));
                 return;
             } catch (Throwable e) {
                 failures.incrementAndGet();
@@ -348,9 +348,21 @@ public final class HttpMcpServer {
     }
 
     private static String errorBody(Object id, int code, String message) {
+        return errorBody(id, code, message, null);
+    }
+
+    /**
+     * 带语义分类的错误体。{@code kind} 为 null 时输出与旧版逐字节相同，
+     * 不破坏已有客户端；非 null 时多一个 {@code error.data.kind}。
+     */
+    private static String errorBody(Object id, int code, String message, String kind) {
+        String err = kind == null
+            ? Json.obj("code", code, "message", message)
+            : Json.obj("code", code, "message", message,
+                "data", new Json.Raw(Json.obj("kind", kind)));
         return Json.obj("jsonrpc", "2.0",
             "id", id == null ? new Json.Raw("null") : id,
-            "error", new Json.Raw(Json.obj("code", code, "message", message)));
+            "error", new Json.Raw(err));
     }
 
     // ------------------------------------------------------------ 收发字节
