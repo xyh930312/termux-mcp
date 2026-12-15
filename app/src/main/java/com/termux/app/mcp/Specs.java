@@ -299,14 +299,18 @@ public final class Specs {
             "看蓝牙适配器状态、是否在扫描、当前连接、已发现的权限情况。",
             McpToolSpec.NO_ARGS);
 
+    /** 合并 ble_scan / ble_stop / ble_scan_ex / ble_scan_filter。 */
     public static final McpToolSpec ble_scan = new McpToolSpec("ble_scan",
-            "扫描 BLE 设备，等 ms 毫秒后返回结果列表（地址 / 名称 / RSSI / 广播服务）。",
+            "扫描 BLE 设备。action=start（默认）扫 ms 毫秒后返回；可按 service/name/min_rssi 过滤，或只盯一个 addr 直接回它的广播。action=stop 停止扫描。",
             Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
-                "ms", new Json.Raw(Json.obj("type", "integer", "description", "扫描时长毫秒，默认 5000，最多 30000"))))));
-
-    public static final McpToolSpec ble_stop = new McpToolSpec("ble_stop",
-            "停止正在进行的扫描。",
-            McpToolSpec.NO_ARGS);
+                "action", new Json.Raw(Json.obj("type", "string",
+                    "enum", new Json.Raw(Json.arr("start", "stop")))),
+                "ms", new Json.Raw(Json.obj("type", "integer", "description", "扫描时长毫秒，默认 5000，最多 30000")),
+                "mode", new Json.Raw(Json.obj("type", "string", "description", "low_latency / balanced / low_power；给了走带参扫描")),
+                "addr", new Json.Raw(Json.obj("type", "string", "description", "只盯这个地址，留空返回全部")),
+                "service", new Json.Raw(Json.obj("type", "string", "description", "按服务 UUID 过滤，可短写如 180f")),
+                "name", new Json.Raw(Json.obj("type", "string", "description", "按设备名精确匹配")),
+                "min_rssi", new Json.Raw(Json.obj("type", "integer", "description", "最低 RSSI，如 -70"))))));
 
     public static final McpToolSpec ble_devices = new McpToolSpec("ble_devices",
             "看当前已扫到的设备缓存（不重新扫描）。",
@@ -327,32 +331,39 @@ public final class Specs {
             Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
                 "addr", new Json.Raw(Json.obj("type", "string", "description", "副连接地址，留空=主连接"))))));
 
+    /** 合并 ble_read / ble_desc_read。 */
     public static final McpToolSpec ble_read = new McpToolSpec("ble_read",
-            "读一个特征值，返回 hex。service 可留空只给 char（全表唯一时自动匹配）。不用：不知道有哪些特征先 ble_services；要持续收数据用 ble_notify。",
+            "读特征值或描述符，返回 hex。desc 留空读特征值（service 可留空只给 char）；desc 给 2902 这类则读该描述符。",
             Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
                 "service", new Json.Raw(Json.obj("type", "string", "description", "服务 UUID，可用 4 位短写如 180f")),
-                "char", new Json.Raw(Json.obj("type", "string", "description", "特征 UUID，如 2a19")),
+                "char", new Json.Raw(Json.obj("type", "string", "description", "特征 UUID")),
+                "desc", new Json.Raw(Json.obj("type", "string", "description", "描述符 UUID；留空读特征值")),
                 "addr", new Json.Raw(Json.obj("type", "string", "description", "副连接的目标地址，留空=主连接")))),
                 "required", new Json.Raw(Json.arr("char"))));
 
+    /** 合并 ble_write / ble_desc_write / ble_write_long。 */
     public static final McpToolSpec ble_write = new McpToolSpec("ble_write",
-            "往特征写 hex 数据。no_resp=1 走无响应写（默认 0）。",
+            "写 hex 数据。desc 非空写该描述符；long=true 自动按 MTU 分包（固件块/图片/长指令用）；no_resp=1 无响应写。",
             Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
                 "service", new Json.Raw(Json.obj("type", "string", "description", "服务 UUID，可留空")),
                 "char", new Json.Raw(Json.obj("type", "string", "description", "特征 UUID")),
                 "hex", new Json.Raw(Json.obj("type", "string", "description", "要写入的 hex，如 0102ff")),
+                "desc", new Json.Raw(Json.obj("type", "string", "description", "描述符 UUID；给了就写描述符")),
+                "long", new Json.Raw(Json.obj("type", "boolean", "description", "true=按 MTU 分包长写")),
                 "no_resp", new Json.Raw(Json.obj("type", "integer", "description", "1=无响应写")),
                 "addr", new Json.Raw(Json.obj("type", "string", "description", "副连接的目标地址，留空=主连接")))),
                 "required", new Json.Raw(Json.arr("char", "hex"))));
 
+    /** 合并 ble_notify / ble_notify_log。 */
     public static final McpToolSpec ble_notify = new McpToolSpec("ble_notify",
-            "订阅/取消订阅特征通知（会写 CCCD）。on=1 订阅（默认），0 取消。收到的数据用 ble_status 看 lastValue。",
+            "特征通知。action=on 订阅（默认，会写 CCCD）、off 取消、log 看最近 100 条记录（clear=true 读完清空）。",
             Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
+                "action", new Json.Raw(Json.obj("type", "string",
+                    "enum", new Json.Raw(Json.arr("on", "off", "log")))),
                 "service", new Json.Raw(Json.obj("type", "string", "description", "服务 UUID，可留空")),
                 "char", new Json.Raw(Json.obj("type", "string", "description", "特征 UUID")),
-                "on", new Json.Raw(Json.obj("type", "integer", "description", "1=订阅（默认），0=取消")),
-                "addr", new Json.Raw(Json.obj("type", "string", "description", "副连接的目标地址，留空=主连接")))),
-                "required", new Json.Raw(Json.arr("char"))));
+                "clear", new Json.Raw(Json.obj("type", "boolean", "description", "action=log 时读完是否清空")),
+                "addr", new Json.Raw(Json.obj("type", "string", "description", "副连接的目标地址，留空=主连接"))))));
 
     public static final McpToolSpec ble_page = new McpToolSpec("ble_page",
             "打开内置的 BLE 调试台（悬浮窗里的网页）：扫描列表、点设备连接、列服务特征、读/写/订阅都在里面点。"
@@ -379,81 +390,46 @@ public final class Specs {
             "各协议连接状态：A2DP 音频播放、HFP 通话、GATT、HID 键鼠现在是否在连。",
             McpToolSpec.NO_ARGS);
 
+    /** 合并 bt_discover / bt_discover_cancel。 */
     public static final McpToolSpec bt_discover = new McpToolSpec("bt_discover",
-            "开始经典蓝牙（BR/EDR）发现，约 12 秒自动结束。耳机、音箱、车机这类只有经典蓝牙才有名字，ble_scan 扫不到。",
-            McpToolSpec.NO_ARGS);
-
-    public static final McpToolSpec bt_discover_cancel = new McpToolSpec("bt_discover_cancel",
-            "停止经典蓝牙发现并返回已发现列表（地址 / 名字 / RSSI / 类型 / 类别）。",
-            McpToolSpec.NO_ARGS);
-
-    public static final McpToolSpec bt_bond = new McpToolSpec("bt_bond",
-            "向设备发起配对（手机上会弹确认框）。用：设备还没配对过、要拿它的经典通道。",
+            "经典蓝牙（BR/EDR）发现。action=start 开始（约 12 秒自动结束；耳机、音箱、车机只有经典蓝牙才有名字，ble_scan 扫不到）、action=cancel 停止并返回已发现列表。",
             Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
-                "addr", new Json.Raw(Json.obj("type", "string", "description", "设备地址")))),
-                "required", new Json.Raw(Json.arr("addr"))));
+                "action", new Json.Raw(Json.obj("type", "string",
+                    "enum", new Json.Raw(Json.arr("start", "cancel"))))))));
 
-    public static final McpToolSpec bt_unbond = new McpToolSpec("bt_unbond",
-            "解除与设备的配对（走隐藏 API removeBond）。注意：解除后要重新配对才能连。",
+    /** 合并 bt_bond / bt_unbond / bt_unbond_cancel / bt_pair_confirm。 */
+    public static final McpToolSpec bt_pair = new McpToolSpec("bt_pair",
+            "配对管理。action=bond 发起配对（手机弹确认框）、unbond 解除配对（隐藏 API removeBond）、cancel 取消正在进行的配对、confirm 自动确认 SSP（Just Works 卡住时用）。",
             Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
+                "action", new Json.Raw(Json.obj("type", "string",
+                    "enum", new Json.Raw(Json.arr("bond", "unbond", "cancel", "confirm")))),
                 "addr", new Json.Raw(Json.obj("type", "string", "description", "设备地址")))),
-                "required", new Json.Raw(Json.arr("addr"))));
+                "required", new Json.Raw(Json.arr("action", "addr"))));
 
+    /** 合并 ble_adv / ble_adv_watch / ble_adv_stop。 */
     public static final McpToolSpec ble_adv = new McpToolSpec("ble_adv",
-            "看原始 BLE 广播：完整 raw hex、厂商数据（含 0x004C 苹果 / 0x0006 微软等）、服务数据、广播名、发射功率。用：判芯片方案、抓自定义广播。addr 留空则列出全部缓存。",
+            "BLE 广播数据。action=read（默认）看原始广播：raw hex、厂商数据（0x004C 苹果 / 0x0006 微软）、服务数据、广播名、发射功率，addr 留空列出全部；watch 开始持续收集（不阻塞）；stop 停止收集并保留缓存。",
             Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
-                "addr", new Json.Raw(Json.obj("type", "string", "description", "留空=全部")))),
-                "required", new Json.Raw(Json.arr())));
-
-    public static final McpToolSpec ble_adv_watch = new McpToolSpec("ble_adv_watch",
-            "开始/停止持续收集广播（不阻塞）。on=1 开始，on=0 停止并返回缓存数量。适合边做事边观察设备。",
-            Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
-                "on", new Json.Raw(Json.obj("type", "integer", "description", "1=开始（默认），0=停止"))))));
-
-    public static final McpToolSpec ble_adv_stop = new McpToolSpec("ble_adv_stop",
-            "停止持续收集广播，保留缓存（配合 ble_adv_watch 和 ble_adv 用）。",
-            McpToolSpec.NO_ARGS);
+                "action", new Json.Raw(Json.obj("type", "string",
+                    "enum", new Json.Raw(Json.arr("read", "watch", "stop")))),
+                "addr", new Json.Raw(Json.obj("type", "string", "description", "action=read 时留空=全部"))))));
 
     public static final McpToolSpec ble_beacon = new McpToolSpec("ble_beacon",
             "解析缓存里的 iBeacon 与 Eddystone（UID / URL / TLM）：UUID、major、minor、tx power。",
             McpToolSpec.NO_ARGS);
 
-    public static final McpToolSpec ble_scan_filter = new McpToolSpec("ble_scan_filter",
-            "带过滤的扫描：按服务 UUID / 设备名 / 最低 RSSI 筛选，扫 ms 毫秒后返回结果。用：设备太多挑目标。",
-            Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
-                "ms", new Json.Raw(Json.obj("type", "integer", "description", "扫描毫秒，默认 5000")),
-                "service", new Json.Raw(Json.obj("type", "string", "description", "服务 UUID，可短写如 180f")),
-                "name", new Json.Raw(Json.obj("type", "string", "description", "设备名精确匹配")),
-                "min_rssi", new Json.Raw(Json.obj("type", "integer", "description", "最低 RSSI，如 -70")))),
-                "required", new Json.Raw(Json.arr())));
-
+    /** 合并 ble_rssi / ble_rssi_poll。 */
     public static final McpToolSpec ble_rssi = new McpToolSpec("ble_rssi",
-            "读当前连接的实时信号强度（dBm）。用：判断距离远近、找设备位置。",
-            McpToolSpec.NO_ARGS);
+            "读信号强度（dBm）。times=1 单次（默认）；times>1 连续采样看波动，间隔 gap_ms 毫秒（默认 500，越短越费电）。",
+            Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
+                "addr", new Json.Raw(Json.obj("type", "string", "description", "副连接地址，留空=主连接")),
+                "times", new Json.Raw(Json.obj("type", "integer", "description", "采样次数，默认 1，上限 50")),
+                "gap_ms", new Json.Raw(Json.obj("type", "integer", "description", "采样间隔毫秒，默认 500"))))));
 
     public static final McpToolSpec ble_mtu = new McpToolSpec("ble_mtu",
             "协商 MTU（默认 23 字节，单包只能写 20 字节）。大包写入前先调到 185 或 247。",
             Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
                 "mtu", new Json.Raw(Json.obj("type", "integer", "description", "目标 MTU，23-517，默认 247"))))));
-
-    public static final McpToolSpec ble_desc_read = new McpToolSpec("ble_desc_read",
-            "读描述符的值。用：读 CCCD、自定义描述符、报告映射。desc 留空读第一个。",
-            Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
-                "service", new Json.Raw(Json.obj("type", "string", "description", "服务 UUID，可留空")),
-                "char", new Json.Raw(Json.obj("type", "string", "description", "特征 UUID")),
-                "desc", new Json.Raw(Json.obj("type", "string", "description", "描述符 UUID，可短写如 2902")),
-                "addr", new Json.Raw(Json.obj("type", "string", "description", "副连接地址，留空=主连接")))),
-                "required", new Json.Raw(Json.arr("char"))));
-
-    public static final McpToolSpec ble_desc_write = new McpToolSpec("ble_desc_write",
-            "写描述符的值（hex）。用：自定义 CCCD 行为、打开指示、改报告映射。",
-            Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
-                "service", new Json.Raw(Json.obj("type", "string", "description", "服务 UUID，可留空")),
-                "char", new Json.Raw(Json.obj("type", "string", "description", "特征 UUID")),
-                "desc", new Json.Raw(Json.obj("type", "string", "description", "描述符 UUID，可短写")),
-                "hex", new Json.Raw(Json.obj("type", "string", "description", "要写入的 hex")),
-                "addr", new Json.Raw(Json.obj("type", "string", "description", "副连接地址，留空=主连接")))),
-                "required", new Json.Raw(Json.arr("char", "hex"))));
 
     public static final McpToolSpec ble_multi = new McpToolSpec("ble_multi",
             "副连接管理：action=list 看主/副连接，connect 加一条副连接（不顶掉主连接），disconnect 断开指定地址。多数手机最多同时 3–4 条 GATT。",
@@ -463,66 +439,36 @@ public final class Specs {
                 "addr", new Json.Raw(Json.obj("type", "string", "description", "connect/disconnect 时必填")))),
                 "required", new Json.Raw(Json.arr("action"))));
 
-    public static final McpToolSpec ble_notify_log = new McpToolSpec("ble_notify_log",
-            "看最近 100 条通知记录（特征 = hex），不是只有最后一条。clear=true 读完清空。",
-            Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
-                "clear", new Json.Raw(Json.obj("type", "boolean", "description", "读完是否清空，默认 false"))))));
-
     public static final McpToolSpec gatt_refresh = new McpToolSpec("gatt_refresh",
             "清 GATT 服务缓存（隐藏 API）。外设固件更新后服务表变了，不刷新读到的还是旧表；刷完建议断开重连。",
             McpToolSpec.NO_ARGS);
 
     public static final McpToolSpec bt_sdp = new McpToolSpec("bt_sdp",
-            "用 SDP 拿经典设备真正开了哪些服务（比 bt_class 细得多，能看出有没有串口 / A2DP / HID）。"
-                + "E：查 HC-05 有没有 SPP、查音箱支持哪些协议。不：只想看设备类别用 bt_class。",
+            "用 SDP 拿经典设备真正开了哪些服务（比 bt_class 细得多，能看出有没有串口 / A2DP / HID）。",
             Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
                 "addr", new Json.Raw(Json.obj("type", "string", "description", "对方 MAC")))),
                 "required", new Json.Raw(Json.arr("addr"))));
 
-    public static final McpToolSpec bt_spp_connect = new McpToolSpec("bt_spp_connect",
-            "连经典蓝牙串口（RFCOMM/SPP），HC-05、老式 OBD、串口模块都靠这个。必须先配对。"
-                + "E：给单片机发指令。不：BLE 设备用 ble_connect。",
+    /** 合并 bt_spp_connect / send / recv / close / state。 */
+    public static final McpToolSpec bt_spp = new McpToolSpec("bt_spp",
+            "经典蓝牙串口（RFCOMM/SPP），HC-05、老式 OBD、串口模块都靠这个，必须先配对。"
+                + "action=connect 连（addr 必填，uuid 默认 SPP）、send 发数据（hex=true 按十六进制，否则 UTF-8）、recv 收 ms 毫秒、close 关闭、state 看状态。",
             Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
-                "addr", new Json.Raw(Json.obj("type", "string", "description", "对方 MAC（已配对）")),
-                "uuid", new Json.Raw(Json.obj("type", "string",
-                    "description", "服务 UUID，默认 00001101 SPP；自定义串口可传别的")))),
-                "required", new Json.Raw(Json.arr("addr"))));
-
-    public static final McpToolSpec bt_spp_send = new McpToolSpec("bt_spp_send",
-            "往 SPP 串口发数据。hex=1 按十六进制发，否则按 UTF-8 文本发。",
-            Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
-                "data", new Json.Raw(Json.obj("type", "string", "description", "要发的数据")),
-                "hex", new Json.Raw(Json.obj("type", "boolean", "description", "true=按 hex 解析，默认 false")))),
-                "required", new Json.Raw(Json.arr("data"))));
-
-    public static final McpToolSpec bt_spp_recv = new McpToolSpec("bt_spp_recv",
-            "在 ms 毫秒内收 SPP 串口数据，同时给 hex 和文本。串口没有帧边界，靠时间窗收包。",
-            Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
-                "ms", new Json.Raw(Json.obj("type", "integer", "description", "收多久，默认 2000"))))));
-
-    public static final McpToolSpec bt_spp_close = new McpToolSpec("bt_spp_close", "关掉 SPP 串口连接。", McpToolSpec.NO_ARGS);
-
-    public static final McpToolSpec bt_spp_state = new McpToolSpec("bt_spp_state", "看 SPP 串口当前状态。", McpToolSpec.NO_ARGS);
+                "action", new Json.Raw(Json.obj("type", "string",
+                    "enum", new Json.Raw(Json.arr("connect", "send", "recv", "close", "state")))),
+                "addr", new Json.Raw(Json.obj("type", "string", "description", "对方 MAC（已配对），connect 时必填")),
+                "uuid", new Json.Raw(Json.obj("type", "string", "description", "服务 UUID，默认 SPP 1101")),
+                "data", new Json.Raw(Json.obj("type", "string", "description", "send 时要发的数据")),
+                "hex", new Json.Raw(Json.obj("type", "boolean", "description", "send 时 true=按 hex 解析")),
+                "ms", new Json.Raw(Json.obj("type", "integer", "description", "recv 收多久，默认 2000"))))));
 
     public static final McpToolSpec bt_pin = new McpToolSpec("bt_pin",
             "给正在配对的设备塞配对码（0000/1234 那种）。注意：Android 13 起该接口已废弃，多半被系统忽略，"
-                + "更稳的是 bt_bond 让系统弹窗手动输入。",
+                + "更稳的是 bt_pair action=bond 让系统弹窗手动输入。",
             Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
                 "addr", new Json.Raw(Json.obj("type", "string", "description", "对方 MAC")),
                 "pin", new Json.Raw(Json.obj("type", "string", "description", "配对码，如 0000")))),
                 "required", new Json.Raw(Json.arr("addr", "pin"))));
-
-    public static final McpToolSpec bt_pair_confirm = new McpToolSpec("bt_pair_confirm",
-            "自动确认 SSP 配对（Just Works 那类会卡住等你点确认的设备用）。",
-            Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
-                "addr", new Json.Raw(Json.obj("type", "string", "description", "对方 MAC")))),
-                "required", new Json.Raw(Json.arr("addr"))));
-
-    public static final McpToolSpec bt_unbond_cancel = new McpToolSpec("bt_unbond_cancel",
-            "取消正在进行的配对流程（不是解除已配对，那个用 bt_unbond）。",
-            Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
-                "addr", new Json.Raw(Json.obj("type", "string", "description", "对方 MAC")))),
-                "required", new Json.Raw(Json.arr("addr"))));
 
     public static final McpToolSpec gatt_priority = new McpToolSpec("gatt_priority",
             "设置连接优先级：high 提高吞吐/降延迟，low_power 省电，balanced 默认。传数据慢、通知延迟大时调 high。",
@@ -531,75 +477,42 @@ public final class Specs {
                 "mode", new Json.Raw(Json.obj("type", "string", "description", "high / low_power / balanced")))),
                 "required", new Json.Raw(Json.arr("mode"))));
 
+    /** 合并 gatt_phy / gatt_phy_state。 */
     public static final McpToolSpec gatt_phy = new McpToolSpec("gatt_phy",
-            "请求 PHY：2m 速度快（近距离），coded 距离远但慢，1m 默认。需要 Android 8+。",
+            "PHY 设置与查询（需要 Android 8+）。action=set（默认）请求 tx/rx PHY：2m 快（近距离）、coded 远但慢、1m 默认；action=state 读当前实际 PHY（隐藏 API 反射，读不到会如实说）。",
             Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
+                "action", new Json.Raw(Json.obj("type", "string",
+                    "enum", new Json.Raw(Json.arr("set", "state")))),
                 "addr", new Json.Raw(Json.obj("type", "string", "description", "副连接地址，留空=主连接")),
                 "tx", new Json.Raw(Json.obj("type", "string", "description", "发送 PHY：1m/2m/coded")),
-                "rx", new Json.Raw(Json.obj("type", "string", "description", "接收 PHY：1m/2m/coded")))),
-                "required", new Json.Raw(Json.arr("tx", "rx"))));
+                "rx", new Json.Raw(Json.obj("type", "string", "description", "接收 PHY：1m/2m/coded"))))));
 
-    public static final McpToolSpec gatt_phy_state = new McpToolSpec("gatt_phy_state",
-            "读当前实际 PHY（隐藏 API 反射，读不到会如实说）。验证 gatt_phy 是否生效用。",
+    /** 合并 bt_adv_start / bt_adv_stop / bt_adv_state。 */
+    public static final McpToolSpec bt_adv = new McpToolSpec("bt_adv",
+            "把手机变成 BLE 外设发广播（iBeacon / Eddystone 都靠这个）。action=start 开始发（name/svc_uuid/manuf_hex/mode/connectable/timeout）、stop 停、state 看状态与失败码。",
             Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
-                "addr", new Json.Raw(Json.obj("type", "string", "description", "副连接地址，留空=主连接"))))));
-
-    public static final McpToolSpec ble_rssi_poll = new McpToolSpec("ble_rssi_poll",
-            "连续采样 RSSI 看信号波动，判断信号稳不稳。间隔越短越费电。",
-            Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
-                "addr", new Json.Raw(Json.obj("type", "string", "description", "副连接地址，留空=主连接")),
-                "times", new Json.Raw(Json.obj("type", "integer", "description", "采样次数，默认 10，上限 50")),
-                "gap_ms", new Json.Raw(Json.obj("type", "integer", "description", "间隔毫秒，默认 500"))))));
-
-    public static final McpToolSpec ble_write_long = new McpToolSpec("ble_write_long",
-            "长数据写入，自动按 MTU 分包。发固件块、图片、长指令用；短数据用 ble_write 就行。",
-            Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
-                "addr", new Json.Raw(Json.obj("type", "string", "description", "副连接地址，留空=主连接")),
-                "service", new Json.Raw(Json.obj("type", "string", "description", "服务 UUID，可留空")),
-                "char", new Json.Raw(Json.obj("type", "string", "description", "特征 UUID")),
-                "hex", new Json.Raw(Json.obj("type", "string", "description", "完整数据 hex")))),
-                "required", new Json.Raw(Json.arr("char", "hex"))));
-
-    public static final McpToolSpec ble_scan_ex = new McpToolSpec("ble_scan_ex",
-            "带参数的扫描：可切 low_latency/balanced/low_power，也可以只盯一个地址并直接返回它的广播。",
-            Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
-                "mode", new Json.Raw(Json.obj("type", "string", "description", "low_latency（默认）/ balanced / low_power")),
-                "ms", new Json.Raw(Json.obj("type", "integer", "description", "扫多久，默认 6000")),
-                "addr", new Json.Raw(Json.obj("type", "string", "description", "只盯这个地址，留空返回全部"))))));
-
-    public static final McpToolSpec bt_adv_start = new McpToolSpec("bt_adv_start",
-            "把手机变成 BLE 外设发广播（iBeacon / Eddystone 都靠这个），别的手机能扫到你。"
-                + "E：伪装信标、让另一台手机连上来读。不：自己扫描用 ble_scan。",
-            Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
+                "action", new Json.Raw(Json.obj("type", "string",
+                    "enum", new Json.Raw(Json.arr("start", "stop", "state")))),
                 "name", new Json.Raw(Json.obj("type", "string",
-                    "description", "广播里带的本机设备名，留空则不带（27 字节广播包很挤，带名字会挤掉厂商数据）")),
-                "svc_uuid", new Json.Raw(Json.obj("type", "string", "description", "广播里带的服务 UUID，可留空")),
+                    "description", "广播里带的本机名，留空则不带（27 字节广播包很挤）")),
+                "svc_uuid", new Json.Raw(Json.obj("type", "string", "description", "广播里的服务 UUID，可留空")),
                 "manuf_hex", new Json.Raw(Json.obj("type", "string",
-                    "description", "厂商数据 hex，iBeacon 填 0215+UUID+Major+Minor+Tx，会以 Apple 0x004C 发")),
+                    "description", "厂商数据 hex；iBeacon 填 0215+UUID+Major+Minor+Tx，以 Apple 0x004C 发")),
                 "mode", new Json.Raw(Json.obj("type", "string", "description", "low_latency / balanced / low_power")),
                 "connectable", new Json.Raw(Json.obj("type", "boolean", "description", "是否可被连接，默认 true")),
                 "timeout", new Json.Raw(Json.obj("type", "integer", "description", "多少秒后自动停，0=不限"))))));
 
-    public static final McpToolSpec bt_adv_stop = new McpToolSpec("bt_adv_stop", "停止外设广播。", McpToolSpec.NO_ARGS);
-
-    public static final McpToolSpec bt_adv_state = new McpToolSpec("bt_adv_state", "看外设广播状态与失败码。", McpToolSpec.NO_ARGS);
-
-    public static final McpToolSpec bt_server_open = new McpToolSpec("bt_server_open",
-            "开 GATT 服务端（外设角色），让别的手机连上来读/写/订阅你的特征。默认 服务 fff0 / 特征 fff1。"
-                + "开完用 bt_adv_start 发可连接广播，对方才找得到你。",
+    /** 合并 bt_server_open / notify / close / state。 */
+    public static final McpToolSpec bt_server = new McpToolSpec("bt_server",
+            "GATT 服务端（外设角色），让别的手机连上来读/写/订阅你的特征。"
+                + "action=open 开（默认服务 fff0 / 特征 fff1）、notify 推送数据 hex、close 关、state 看服务端与接入客户端数量。",
             Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
+                "action", new Json.Raw(Json.obj("type", "string",
+                    "enum", new Json.Raw(Json.arr("open", "notify", "close", "state")))),
                 "svc_uuid", new Json.Raw(Json.obj("type", "string", "description", "服务 UUID，默认 0000fff0-...")),
-                "chr_uuid", new Json.Raw(Json.obj("type", "string", "description", "特征 UUID，默认 0000fff1-..."))))));
-
-    public static final McpToolSpec bt_server_notify = new McpToolSpec("bt_server_notify",
-            "向已订阅的客户端推送通知值。",
-            Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
-                "hex", new Json.Raw(Json.obj("type", "string", "description", "推送数据 hex")))),
-                "required", new Json.Raw(Json.arr("hex"))));
-
-    public static final McpToolSpec bt_server_close = new McpToolSpec("bt_server_close", "关掉 GATT 服务端。", McpToolSpec.NO_ARGS);
-
-    public static final McpToolSpec bt_server_state = new McpToolSpec("bt_server_state", "看 GATT 服务端与接入客户端数量。", McpToolSpec.NO_ARGS);
+                "chr_uuid", new Json.Raw(Json.obj("type", "string", "description", "特征 UUID，默认 0000fff1-...")),
+                "hex", new Json.Raw(Json.obj("type", "string", "description", "notify 时推送的数据 hex")))),
+                "required", new Json.Raw(Json.arr("action"))));
 
     public static final McpToolSpec web_ua = new McpToolSpec("web_ua",            "改网页窗的浏览器标识（User-Agent）并重载当前页；对之后新开的窗口同样生效。"
                 + "预设：default（WebView 默认，UA 里带 ; wv 标记）/ android / desktop / mac / iphone / ipad / "
