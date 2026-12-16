@@ -30,7 +30,7 @@ for name in CTX_METHODS:
 
 ctx_body = '\n\n'.join(parts)
 
-java = f'''package com.termux.app.mcp;
+java = f'''package com.termux.app.mcp.core;
 
 import android.content.Context;
 
@@ -88,7 +88,7 @@ public final class ToolContext {{
 }}
 '''
 
-out = 'app/src/main/java/com/termux/app/mcp/ToolContext.java'
+out = 'app/src/main/java/com/termux/app/mcp/core/ToolContext.java'
 open(out, 'w', encoding='utf-8').write(java)
 print(f'生成 {out}: {len(java)} 字符')
 # 校验关键方法都在

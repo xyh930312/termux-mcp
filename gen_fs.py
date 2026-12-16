@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""生成 FsTools.java —— 文件类工具集。
+"""生成 FsToolSet.java —— 文件类工具集。
 
 方法体从 TermuxToolHost 逐字提取（methods.json），包装成 Tool 实现。
 实例字段/方法调用改为 ctx.（因为共享方法都在 ToolContext 里）。
@@ -63,7 +63,7 @@ registrations = '\n'.join(
     f'        reg.register(make(Specs.{spec}, this::{name}));' for name, spec in FS_TOOLS
 )
 
-java = f'''package com.termux.app.mcp;
+java = f'''package com.termux.app.mcp.core;
 
 import com.termux.app.mcp.Json;
 import com.termux.shared.mcp.Json;
@@ -83,14 +83,14 @@ import java.util.List;
 import java.util.Map;
 
 /** 文件类工具集（9 个）。方法体由代码生成器从 TermuxToolHost 逐字提取。 */
-public final class FsTools {{
+public final class FsToolSet {{
 
     public static final String GROUP = "fs";
     private static final int MAX_FILE = ToolContext.MAX_FILE;
 
     private final ToolContext ctx;
 
-    public FsTools(ToolContext ctx) {{ this.ctx = ctx; }}
+    public FsToolSet(ToolContext ctx) {{ this.ctx = ctx; }}
 
     public void register(ToolRegistry reg) {{
 {registrations}
@@ -115,6 +115,6 @@ public final class FsTools {{
 
 # 去掉重复 import
 java = java.replace('import com.termux.app.mcp.Json;\n', '')
-out = 'app/src/main/java/com/termux/app/mcp/FsTools.java'
+out = 'app/src/main/java/com/termux/app/mcp/core/FsToolSet.java'
 open(out, 'w', encoding='utf-8').write(java)
 print(f'生成 {out}: {len(java)} 字符, {len(FS_TOOLS)} 个工具')

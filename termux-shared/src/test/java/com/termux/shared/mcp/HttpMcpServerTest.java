@@ -274,8 +274,9 @@ public class HttpMcpServerTest {
     }
 
     @Test
-    public void healthGet_returnsOkJson() throws Exception {
-        Resp r = request("GET", "/health", null, null);
+    public void healthGet_requiresAuth_andReturnsOkJson() throws Exception {
+        assertEquals(401, request("GET", "/health", null, null).code);
+        Resp r = request("GET", "/health", "Bearer " + TOKEN, null);
         assertEquals(200, r.code);
         Map<String, Object> m = obj(r.body);
         assertEquals(Boolean.TRUE, m.get("ok"));

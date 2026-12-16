@@ -35,15 +35,15 @@ public class TermuxApplication extends Application {
         Logger.logDebug("Starting Application");
 
         // MCP：未捕获异常先落盘，下次进界面能把真实堆栈摆出来
-        com.termux.app.mcp.McpCrash.install(context);
+        com.termux.app.mcp.infra.log.CrashReporter.install(context);
 
         // MCP：主线程卡死也要留证据（ANR 不走崩溃钩子，以前完全无迹可查）
-        com.termux.app.mcp.AnrWatchdog.start(context);
-        com.termux.app.mcp.StatsStore.init(context);
-        com.termux.app.mcp.McpShell.startIdleSweeper(30L * 60L * 1000L);
+        com.termux.app.mcp.infra.log.AnrWatchdog.start(context);
+        com.termux.app.mcp.infra.log.StatsStore.init(context);
+        com.termux.app.mcp.tools.session.ShellSessions.get().startIdleSweeper(30L * 60L * 1000L);
 
         // MCP：进程起来就把服务端和隧道拉起，设置页只是它的一个视图
-        com.termux.app.mcp.McpBootstrap.onAppStart(context);
+        com.termux.app.mcp.ui.service.Bootstrap.onAppStart(context);
 
         // Set TermuxBootstrap.TERMUX_APP_PACKAGE_MANAGER and TermuxBootstrap.TERMUX_APP_PACKAGE_VARIANT
         TermuxBootstrap.setTermuxPackageManagerAndVariant(BuildConfig.TERMUX_PACKAGE_VARIANT);

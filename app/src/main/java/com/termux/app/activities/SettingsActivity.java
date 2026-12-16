@@ -1,4 +1,11 @@
 package com.termux.app.activities;
+import com.termux.app.models.UserAction;
+import com.termux.app.models.UserAction;
+import com.termux.app.models.UserAction;
+import com.termux.app.models.UserAction;
+import com.termux.app.models.UserAction;
+import com.termux.app.models.UserAction;
+import com.termux.app.models.UserAction;
 
 import android.content.Context;
 import android.os.Bundle;
@@ -79,7 +86,7 @@ public class SettingsActivity extends AppCompatActivity {
             Preference mcp = findPreference("mcp");
             if (mcp == null) return;
             mcp.setOnPreferenceClickListener(p -> {
-                startActivity(new android.content.Intent(context, com.termux.app.mcp.McpSettingsActivity.class));
+                startActivity(new android.content.Intent(context, com.termux.app.mcp.ui.settings.BridgeSettingsActivity.class));
                 return true;
             });
         }

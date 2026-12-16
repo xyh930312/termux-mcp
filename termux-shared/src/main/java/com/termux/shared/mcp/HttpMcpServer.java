@@ -148,11 +148,11 @@ public final class HttpMcpServer {
                 final Socket socket = ss.accept();
                 // 一个连接一条线程，以前完全没有上限：公网上被扫到、token 又漏出去，
                 // 几千个连接就能直接把进程拖死。这里设个闸，超了立刻回 503 关掉。
-                if (CONNS.get() >= MAX_CONNS) {
+                if (CONNS.incrementAndGet() > MAX_CONNS) {
+                    CONNS.decrementAndGet();
                     rejectBusy(socket);
                     continue;
                 }
-                CONNS.incrementAndGet();
                 Thread t = new Thread(() -> {
                     try {
                         handle(socket);
@@ -202,6 +202,11 @@ public final class HttpMcpServer {
 
             if ("GET".equals(method)) {
                 if ("/health".equals(path)) {
+                    if (!authorized(headers.get("authorization"))) {
+                        failures.incrementAndGet();
+                        writeJson(out, 401, errorBody(null, -32001, "unauthorized", "unauthorized"));
+                        return;
+                    }
                     writeJson(out, 200, Json.obj("ok", true, "requests", requests.get(),
                         "failures", failures.get(), "authRejects", authRejects.get()));
                 } else {
@@ -218,8 +223,7 @@ public final class HttpMcpServer {
             }
 
             String auth = headers.get("authorization");
-            String expected = "Bearer " + token;
-            if (token != null && !token.isEmpty() && !expected.equals(auth)) {
+            if (!authorized(auth)) {
                 failures.incrementAndGet();
                 int burst = authRejects.incrementAndGet();
                 long now = System.currentTimeMillis();
@@ -236,17 +240,30 @@ public final class HttpMcpServer {
                 return;
             }
 
-            int length = 0;
-            try {
-                length = Integer.parseInt(headers.getOrDefault("content-length", "0"));
-            } catch (NumberFormatException ignored) {
+            String te = headers.get("transfer-encoding");
+            boolean chunked = te != null && te.toLowerCase(Locale.ROOT).contains("chunked");
+            byte[] body;
+            if (chunked) {
+                try {
+                    body = readChunkedBody(in);
+                } catch (IOException e) {
+                    logger.log("warn", "400 chunked 请求体解析失败: " + e.getMessage());
+                    writeJson(out, 400, errorBody(null, -32700, "请求体为空或过大"));
+                    return;
+                }
+            } else {
+                int length = 0;
+                try {
+                    length = Integer.parseInt(headers.getOrDefault("content-length", "0"));
+                } catch (NumberFormatException ignored) {
+                }
+                if (length <= 0 || length > MAX_BODY) {
+                    logger.log("warn", "400 请求体长度异常：" + length + "（上限 " + MAX_BODY + "）");
+                    writeJson(out, 400, errorBody(null, -32700, "请求体为空或过大"));
+                    return;
+                }
+                body = readBody(in, length);
             }
-            if (length <= 0 || length > MAX_BODY) {
-                logger.log("warn", "400 请求体长度异常：" + length + "（上限 " + MAX_BODY + "）");
-                writeJson(out, 400, errorBody(null, -32700, "请求体为空或过大"));
-                return;
-            }
-            byte[] body = readBody(in, length);
             String text = new String(body, StandardCharsets.UTF_8);
             requests.incrementAndGet();
 
@@ -382,6 +399,49 @@ public final class HttpMcpServer {
         }
         if (c == -1 && buf.size() == 0) return null;
         return new String(buf.toByteArray(), StandardCharsets.UTF_8);
+    }
+
+    private boolean authorized(String auth) {
+        if (token == null || token.isEmpty()) return true;
+        byte[] expected = ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
+        byte[] got = (auth == null ? "" : auth).getBytes(StandardCharsets.UTF_8);
+        return java.security.MessageDigest.isEqual(expected, got);
+    }
+
+    /** 解析 Transfer-Encoding: chunked 请求体；超过 MAX_BODY 直接拒绝。 */
+    private static byte[] readChunkedBody(InputStream in) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        while (true) {
+            String line = readLine(in);
+            if (line == null) throw new IOException("chunked body 提前结束");
+            int semi = line.indexOf(';');
+            if (semi >= 0) line = line.substring(0, semi);
+            line = line.trim();
+            if (line.isEmpty()) continue;
+            int n;
+            try {
+                n = Integer.parseInt(line, 16);
+            } catch (NumberFormatException e) {
+                throw new IOException("非法 chunk 长度: " + line);
+            }
+            if (n < 0) throw new IOException("非法 chunk 长度: " + line);
+            if (n == 0) {
+                String trailer;
+                while ((trailer = readLine(in)) != null && !trailer.isEmpty()) { }
+                break;
+            }
+            if (out.size() + n > MAX_BODY) throw new IOException("请求体超过上限 " + MAX_BODY);
+            byte[] buf = new byte[n];
+            int off = 0;
+            while (off < n) {
+                int r = in.read(buf, off, n - off);
+                if (r < 0) throw new IOException("chunked body 提前结束");
+                off += r;
+            }
+            out.write(buf);
+            readLine(in); // 吃掉 chunk 后的 CRLF
+        }
+        return out.toByteArray();
     }
 
     private static byte[] readBody(InputStream in, int length) throws IOException {

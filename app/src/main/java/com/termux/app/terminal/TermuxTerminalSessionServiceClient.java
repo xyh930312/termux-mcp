@@ -1,4 +1,11 @@
 package com.termux.app.terminal;
+import com.termux.app.TermuxService;
+import com.termux.app.TermuxService;
+import com.termux.app.TermuxService;
+import com.termux.app.TermuxService;
+import com.termux.app.TermuxService;
+import com.termux.app.TermuxService;
+import com.termux.app.TermuxService;
 
 import android.app.Service;
 

@@ -1,5 +1,5 @@
 package com.termux.app;
-
+import com.termux.app.mcp.ui.service.Bootstrap;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.ProgressDialog;

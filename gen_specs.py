@@ -6,7 +6,7 @@
 """
 import re
 
-SRC = 'app/src/main/java/com/termux/app/mcp/TermuxToolHost.java'
+SRC = 'app/src/main/java/com/termux/app/mcp/core/TermuxToolHost.java'
 s = open(SRC, encoding='utf-8').read()
 lines = s.split('\n')
 
@@ -59,7 +59,7 @@ for name, expr in specs.items():
     # expr 形如 new McpToolSpec("fs_read", "desc", Json.obj(...))
     fields.append(f'    public static final McpToolSpec {name} = {expr};')
 
-java = '''package com.termux.app.mcp;
+java = '''package com.termux.app.mcp.core;
 
 import com.termux.shared.mcp.Json;
 import com.termux.shared.mcp.McpToolSpec;
@@ -69,7 +69,7 @@ public final class Specs {
 
 ''' + '\n\n'.join(fields) + '\n}\n'
 
-out = 'app/src/main/java/com/termux/app/mcp/Specs.java'
+out = 'app/src/main/java/com/termux/app/mcp/core/Specs.java'
 open(out, 'w', encoding='utf-8').write(java)
 print(f'生成 {out}: {len(java)} 字符')
 

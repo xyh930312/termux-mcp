@@ -1,4 +1,11 @@
 package com.termux.app.terminal.io;
+import com.termux.app.TermuxActivity;
+import com.termux.app.TermuxActivity;
+import com.termux.app.TermuxActivity;
+import com.termux.app.TermuxActivity;
+import com.termux.app.TermuxActivity;
+import com.termux.app.TermuxActivity;
+import com.termux.app.TermuxActivity;
 
 import android.graphics.Rect;
 import android.view.View;

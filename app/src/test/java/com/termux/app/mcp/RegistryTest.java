@@ -1,5 +1,8 @@
 package com.termux.app.mcp;
-
+import com.termux.app.mcp.tools.AllTools;
+import com.termux.app.mcp.core.Specs;
+import com.termux.app.mcp.core.Tool;
+import com.termux.app.mcp.core.ToolRegistry;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;

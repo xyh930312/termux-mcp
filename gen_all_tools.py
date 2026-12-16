@@ -15,26 +15,26 @@ methods = json.load(open('/tmp/methods.json', encoding='utf-8'))
 
 # 有独立实现方法的工具，按组分类
 GROUPS = {
-    'ExecTools': [
+    'ExecToolSet': [
         ('termux_exec', 'exec'), ('exec_bg', 'execBg'),
     ],
-    'SessionTools': [
+    'SessionToolSet': [
         ('session_create', 'sessionCreate'), ('session_list', 'sessionList'),
         ('session_write', 'sessionWrite'), ('session_read', 'sessionRead'),
         ('session_kill', 'sessionKill'), ('session_resize', 'sessionResize'),
     ],
-    'JobTools': [
+    'JobToolSet': [
         ('job_log', 'jobLog'), ('job_kill', 'jobKill'),
     ],
-    'PkgTools': [
+    'PkgToolSet': [
         ('pkg_search', 'pkgSearch'), ('pkg_install', 'pkgInstall'),
         ('pkg_remove', 'pkgRemove'), ('pkg_upgrade', 'pkgUpgrade'),
     ],
-    'NetTools': [
+    'NetToolSet': [
         ('net_probe', 'netProbe'), ('port_check', 'portCheck'),
         ('archive', 'archive'), ('http_download', 'httpDownload'),
     ],
-    'SysTools': [
+    'SysToolSet': [
         ('logcat', 'logcat'), ('open_settings', 'openSettings'), ('sys_info', 'sysInfo'),
     ],
 }
@@ -89,7 +89,7 @@ for gname, tools in GROUPS.items():
             regs.append(f'        reg.register(make(Specs.{spec}, a -> {meth}()));')
         else:
             regs.append(f'        reg.register(make(Specs.{spec}, this::{meth}));')
-    java=f'''package com.termux.app.mcp;
+    java=f'''package com.termux.app.mcp.core;
 
 {IMPORTS}
 /** {gname}：由 gen_all_tools.py 从 TermuxToolHost 逐字提取生成。 */
@@ -113,6 +113,6 @@ public final class {gname} {{
 {chr(10).join(meth_java)}
 }}
 '''
-    out=f'app/src/main/java/com/termux/app/mcp/{gname}.java'
+    out=f'app/src/main/java/com/termux/app/mcp/core/{gname}.java'
     open(out,'w',encoding='utf-8').write(java)
     print(f'生成 {gname}: {len(tools)} 工具, {len(java)} 字符')

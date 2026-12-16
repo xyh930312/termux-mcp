@@ -1,4 +1,11 @@
 package com.termux.app.terminal.io;
+import com.termux.app.TermuxActivity;
+import com.termux.app.TermuxActivity;
+import com.termux.app.TermuxActivity;
+import com.termux.app.TermuxActivity;
+import com.termux.app.TermuxActivity;
+import com.termux.app.TermuxActivity;
+import com.termux.app.TermuxActivity;
 
 import android.view.LayoutInflater;
 import android.view.View;

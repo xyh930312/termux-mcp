@@ -1,4 +1,11 @@
 package com.termux.app.terminal;
+import com.termux.app.TermuxActivity;
+import com.termux.app.TermuxActivity;
+import com.termux.app.TermuxActivity;
+import com.termux.app.TermuxActivity;
+import com.termux.app.TermuxActivity;
+import com.termux.app.TermuxActivity;
+import com.termux.app.TermuxActivity;
 
 import android.annotation.SuppressLint;
 import android.graphics.Color;

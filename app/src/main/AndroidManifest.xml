@@ -74,7 +74,7 @@
 
         <!-- 只为让系统把本应用记成 USB ADB 设备的默认打开方（持久授权），无界面 -->
         <activity
-            android:name=".app.mcp.UsbAttachActivity"
+            android:name=".app.mcp.ui.UsbAttachActivity"
             android:exported="true"
             android:excludeFromRecents="true"
             android:noHistory="true"
@@ -141,7 +141,7 @@
             android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar" />
 
         <activity
-            android:name=".app.mcp.McpSettingsActivity"
+            android:name=".app.mcp.ui.settings.BridgeSettingsActivity"
             android:exported="false"
             android:label="服务"
             android:theme="@style/Theme.McpService" />
@@ -233,7 +233,7 @@
 
         <!-- 开机 / 覆盖安装后把 MCP 拉回来，替代手动点图标 -->
         <receiver
-            android:name=".app.mcp.McpReviveReceiver"
+            android:name=".app.mcp.ui.service.ReviveReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -246,7 +246,7 @@
         <!-- 常驻前台服务：MCP 与隧道的存活依托 -->
         <!-- 通知读取（同时给 media 提供媒体会话访问权），需用户在设置里手动开启 -->
         <service
-            android:name=".app.mcp.McpNotify"
+            android:name=".app.mcp.tools.notify.NotifyService"
             android:exported="true"
             android:label="MCP 读取通知"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
@@ -256,7 +256,7 @@
         </service>
 
         <service
-            android:name=".app.mcp.McpKeepAliveService"
+            android:name=".app.mcp.ui.service.KeepAliveService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
             <property
@@ -308,7 +308,7 @@
 
 
         <activity
-            android:name=".app.mcp.McpBridgeActivity"
+            android:name=".app.mcp.tools.web.BridgeActivity"
             android:excludeFromRecents="true"
             android:exported="false"
             android:taskAffinity=""

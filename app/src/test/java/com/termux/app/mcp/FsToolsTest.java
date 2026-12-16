@@ -1,5 +1,8 @@
 package com.termux.app.mcp;
-
+import com.termux.app.mcp.core.Tool;
+import com.termux.app.mcp.core.ToolContext;
+import com.termux.app.mcp.core.ToolRegistry;
+import com.termux.app.mcp.tools.fs.FsToolSet;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -42,7 +45,7 @@ public class FsToolsTest {
         ctx = new ToolContext(null, 12000, 60000, false,
             Collections.singletonList(root.getAbsolutePath()));
         reg = new ToolRegistry();
-        new FsTools(ctx).register(reg);
+        new FsToolSet(ctx).register(reg);
     }
 
     @After

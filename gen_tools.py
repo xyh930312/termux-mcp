@@ -5,13 +5,13 @@
   1) private -> public（供 Tool lambda 调用）
   2) 实例字段访问 -> ctx.字段（context/roots/allowDangerous/defaultTimeoutMs/maxTimeoutMs）
 
-生成物放在 app/src/main/java/com/termux/app/mcp/tools/ 下。
+生成物放在 app/src/main/java/com/termux/app/mcp/core/tools/ 下。
 原 TermuxToolHost.java 保持不动——直到所有 ToolSet 生成并验证通过才切换分发。
 """
 import re, os
 
-SRC = 'app/src/main/java/com/termux/app/mcp/TermuxToolHost.java'
-OUT = 'app/src/main/java/com/termux/app/mcp/tools'
+SRC = 'app/src/main/java/com/termux/app/mcp/core/TermuxToolHost.java'
+OUT = 'app/src/main/java/com/termux/app/mcp/core/tools'
 
 lines = open(SRC, encoding='utf-8').read().split('\n')
 
