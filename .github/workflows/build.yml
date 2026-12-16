@@ -13,6 +13,9 @@ on:
         required: false
         default: 'arm64-v8a'
 
+permissions:
+  contents: write
+
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
@@ -100,12 +103,13 @@ jobs:
         run: |
           set -euo pipefail
           TAG="${GITHUB_REF_NAME}"
+          VC=$(grep -oE 'versionCode [0-9]+' app/build.gradle | head -1 | awk '{print $2}')
+          VN=$(grep -oE 'versionName "[^"]+"' app/build.gradle | head -1 | cut -d'"' -f2)
           gh release create "$TAG" \
             app/build/outputs/apk/release/*.apk \
             --repo "$GITHUB_REPOSITORY" \
             --title "termux-mcp ${TAG#v}" \
             --notes "自动化构建：commit ${GITHUB_SHA:0:7}
 
-          - versionCode 1082 / versionName 0.118.3
-          - 119 个 MCP 工具
+          - versionCode ${VC} / versionName ${VN}
           - 签名：仓库内 testkey_untrusted.jks"
