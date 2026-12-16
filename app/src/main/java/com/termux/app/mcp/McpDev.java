@@ -16,6 +16,7 @@ import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
+import android.location.GnssStatus;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
@@ -953,6 +954,119 @@ public final class McpDev {
         long age = (System.currentTimeMillis() - l.getTime()) / 1000;
         sb.append("时间: ").append(age < 5 ? "刚刚" : age + " 秒前");
         return sb.toString();
+    }
+
+    // ==================== gnss ====================
+
+    /** 卫星状态：注册 GnssStatus 回调收一帧，返回总数、参与定位数、各星座分布与信噪比。 */
+    public static String gnss(Context c, int ms) throws McpToolSpec.McpError {
+        if (c == null) throw new McpToolSpec.McpError(-32001, "没有 Context");
+        if (Build.VERSION.SDK_INT < 24) return "Android 7 以下没有 GnssStatus，读不到卫星信息";
+        LocationManager lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
+        if (lm == null) throw new McpToolSpec.McpError(-32001, "拿不到 LocationManager", "unsupported");
+        final int wait = ms > 0 ? Math.min(ms, 10000) : 3000;
+        final CountDownLatch latch = new CountDownLatch(1);
+        final AtomicReference<GnssStatus> got = new AtomicReference<>();
+        GnssStatus.Callback cb = new GnssStatus.Callback() {
+            @Override public void onSatelliteStatusChanged(GnssStatus status) {
+                if (got.get() == null) { got.set(status); latch.countDown(); }
+            }
+        };
+        try {
+            boolean ok;
+            if (Build.VERSION.SDK_INT >= 30) ok = lm.registerGnssStatusCallback(cb, new Handler(Looper.getMainLooper()));
+            else ok = lm.registerGnssStatusCallback(cb);
+            if (!ok) return "注册 GNSS 回调失败：可能没有定位权限（先给 ACCESS_FINE_LOCATION）";
+            try { latch.await(wait, TimeUnit.MILLISECONDS); } catch (InterruptedException ignored) {}
+        } catch (SecurityException se) {
+            throw new McpToolSpec.McpError(-32001, "没有定位权限：先给 ACCESS_FINE_LOCATION", "permission_denied");
+        } catch (Throwable t) {
+            throw new McpToolSpec.McpError(-32001, "读卫星状态失败: " + t, "failed");
+        } finally {
+            try { lm.unregisterGnssStatusCallback(cb); } catch (Throwable ignored) {}
+        }
+        GnssStatus s = got.get();
+        if (s == null) return "等 " + wait + "ms 没收到卫星状态（室内常见，去窗边或室外再试；也可先 location provider=gps 预热一下）";
+        return formatGnss(s);
+    }
+
+    static String formatGnss(GnssStatus s) {
+        int n = s.getSatelliteCount();
+        int used = 0;
+        for (int i = 0; i < n; i++) if (s.usedInFix(i)) used++;
+        StringBuilder sb = new StringBuilder();
+        sb.append("卫星: 共 ").append(n).append(" 颗，参与定位 ").append(used).append(" 颗\n");
+
+        java.util.LinkedHashMap<Integer, int[]> cnt = new java.util.LinkedHashMap<>();
+        java.util.LinkedHashMap<Integer, double[]> snr = new java.util.LinkedHashMap<>();
+        Integer[] order = new Integer[n];
+        for (int i = 0; i < n; i++) {
+            order[i] = i;
+            int ct = s.getConstellationType(i);
+            int[] a = cnt.get(ct);
+            if (a == null) { a = new int[2]; cnt.put(ct, a); }
+            a[0]++;
+            if (s.usedInFix(i)) a[1]++;
+            double[] b = snr.get(ct);
+            if (b == null) { b = new double[3]; snr.put(ct, b); }
+            float cn = s.getCn0DbHz(i);
+            if (cn > 0) { b[0] += cn; b[1] = Math.max(b[1], cn); b[2]++; }
+        }
+        for (java.util.Map.Entry<Integer, int[]> e : cnt.entrySet()) {
+            int ct = e.getKey();
+            int[] a = e.getValue();
+            double[] b = snr.get(ct);
+            sb.append("  ").append(constellationName(ct)).append(": ").append(a[0]).append(" 颗（定位 ").append(a[1]).append("）");
+            if (b != null && b[2] > 0) {
+                sb.append(String.format(Locale.ROOT, "，信噪比均 %.1f / 最高 %.1f dB-Hz", b[0] / b[2], b[1]));
+            }
+            sb.append('\n');
+        }
+        // 信噪比最高的 5 颗
+        java.util.Arrays.sort(order, new Comparator<Integer>() {
+            public int compare(Integer x, Integer y) {
+                return Float.compare(s.getCn0DbHz(y), s.getCn0DbHz(x));
+            }
+        });
+        sb.append("最强 5 颗: ");
+        int shown = 0;
+        for (int k = 0; k < n && shown < 5; k++) {
+            int i = order[k];
+            if (s.getCn0DbHz(i) <= 0) continue;
+            if (shown > 0) sb.append("，");
+            sb.append(constellationShort(s.getConstellationType(i))).append(s.getSvid(i))
+              .append(String.format(Locale.ROOT, " %.0fdB", s.getCn0DbHz(i)))
+              .append(s.usedInFix(i) ? "✓" : "");
+            shown++;
+        }
+        if (shown == 0) sb.append("无有效信号");
+        return sb.toString();
+    }
+
+    static String constellationName(int ct) {
+        switch (ct) {
+            case GnssStatus.CONSTELLATION_GPS: return "GPS";
+            case GnssStatus.CONSTELLATION_SBAS: return "SBAS";
+            case GnssStatus.CONSTELLATION_GLONASS: return "GLONASS";
+            case GnssStatus.CONSTELLATION_QZSS: return "QZSS";
+            case GnssStatus.CONSTELLATION_BEIDOU: return "北斗";
+            case GnssStatus.CONSTELLATION_GALILEO: return "Galileo";
+            case GnssStatus.CONSTELLATION_IRNSS: return "IRNSS";
+            default: return "未知(" + ct + ")";
+        }
+    }
+
+    static String constellationShort(int ct) {
+        switch (ct) {
+            case GnssStatus.CONSTELLATION_GPS: return "G";
+            case GnssStatus.CONSTELLATION_SBAS: return "S";
+            case GnssStatus.CONSTELLATION_GLONASS: return "R";
+            case GnssStatus.CONSTELLATION_QZSS: return "Q";
+            case GnssStatus.CONSTELLATION_BEIDOU: return "B";
+            case GnssStatus.CONSTELLATION_GALILEO: return "E";
+            case GnssStatus.CONSTELLATION_IRNSS: return "I";
+            default: return "?";
+        }
     }
 
     // ==================== app_fg ====================

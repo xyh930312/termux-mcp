@@ -821,6 +821,11 @@ public final class Specs {
                 "provider", new Json.Raw(Json.obj("type", "string", "description", "gps / network，留空自动选")),
                 "ms", new Json.Raw(Json.obj("type", "integer", "description", "action=once 的最长等待，默认 12000，最多 30000"))))));
 
+    public static final McpToolSpec gnss = new McpToolSpec("gnss",
+            "卫星状态：在视野的卫星总数、几颗参与定位、各星座（GPS/北斗/GLONASS/Galileo/QZSS）分布、信噪比和最强的几颗。等 ms 毫秒收一帧，默认 3000，最多 10000。需要定位权限。",
+            Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
+                "ms", new Json.Raw(Json.obj("type", "integer", "description", "等待卫星状态回调的毫秒数，默认 3000，最多 10000"))))));
+
     public static final McpToolSpec app_fg = new McpToolSpec("app_fg",
             "当前前台应用的包名。需要「使用情况访问」权限（open_settings target=usage 打开），没授权会直接说明。",
             McpToolSpec.NO_ARGS);

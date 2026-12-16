@@ -44,6 +44,9 @@ public final class DevTools {
             McpDev.location(ctx.context, Json.str(a, "action", "last"),
                 Json.str(a, "provider", ""), (int) Json.num(a, "ms", 12000)))));
 
+        reg.register(make(Specs.gnss, a -> Json.obj("result",
+            McpDev.gnss(ctx.context, (int) Json.num(a, "ms", 3000)))));
+
         reg.register(make(Specs.app_fg, a -> Json.obj("result",
             McpDev.foreground(ctx.context))));
     }
