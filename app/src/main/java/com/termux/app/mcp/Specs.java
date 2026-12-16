@@ -814,7 +814,7 @@ public final class Specs {
                 "text", new Json.Raw(Json.obj("type", "string", "description", "action=set 时写入的文本"))))));
 
     public static final McpToolSpec location = new McpToolSpec("location",
-            "定位。action=last 拿缓存（秒回），action=once 现取（默认最多等 12 秒，provider 可填 gps/network，留空优先 GPS，室内超时会回退网络定位）；action=gnss 读卫星状态（总数、参与定位数、各星座分布、信噪比，等 ms 毫秒，默认 3000，最多 10000）。",
+            "定位。action=last 拿缓存（秒回），action=once 现取（默认最多等 12 秒，provider 可填 gps/network，留空优先 GPS，室内超时会回退网络定位）；action=gnss 读卫星状态（总数、参与定位数、各星座分布、信噪比；等到有卫星参与定位即返回，否则等满 ms，默认 3000，最多 10000）。",
             Json.obj("type", "object", "properties", new Json.Raw(Json.obj(
                 "action", new Json.Raw(Json.obj("type", "string",
                     "enum", new Json.Raw(Json.arr("last", "once", "gnss")))),

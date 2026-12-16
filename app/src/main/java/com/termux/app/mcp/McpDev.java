@@ -970,7 +970,8 @@ public final class McpDev {
         final AtomicReference<GnssStatus> got = new AtomicReference<>();
         GnssStatus.Callback cb = new GnssStatus.Callback() {
             @Override public void onSatelliteStatusChanged(GnssStatus status) {
-                if (got.get() == null) { got.set(status); latch.countDown(); }
+                got.set(status);                 // 每帧都更新，超时时取最新一帧
+                if (hasFix(status)) latch.countDown();   // 等到有卫星参与定位才提前返回
             }
         };
         final LocationListener kick = new LocationListener() {
@@ -997,7 +998,14 @@ public final class McpDev {
         }
         GnssStatus s = got.get();
         if (s == null) return "等 " + wait + "ms 没收到卫星状态（室内常见，去窗边或室外再试；也可先 location provider=gps 预热一下）";
+        if (!hasFix(s)) return formatGnss(s) + "\n（等了 " + wait + "ms 仍没锁定：以上是最新一帧，参与定位 0 颗）";
         return formatGnss(s);
+    }
+
+    static boolean hasFix(GnssStatus s) {
+        int n = s.getSatelliteCount();
+        for (int i = 0; i < n; i++) if (s.usedInFix(i)) return true;
+        return false;
     }
 
     static String formatGnss(GnssStatus s) {
