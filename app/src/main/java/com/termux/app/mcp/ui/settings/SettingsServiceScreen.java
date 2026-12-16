@@ -15,11 +15,15 @@ import com.termux.app.mcp.ui.overlay.SparkView;
 import com.termux.app.mcp.ui.overlay.ToggleView;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.graphics.Typeface;
+import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
+import android.view.Window;
+import android.view.WindowManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
@@ -464,25 +468,64 @@ void fillCalls() {
 
 void showPortDialog() {
         final int oldPort = BridgePrefs.getPort(this);
+        final Dialog d = new Dialog(this);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        LinearLayout card = BridgeUi.vertical(this);
+        card.setBackground(BridgeUi.round(this, BridgeUi.SURFACE, 18, BridgeUi.LINE));
+        card.setPadding(dp(20), dp(18), dp(20), dp(14));
+
+        TextView title = BridgeUi.text(this, "监听端口", 16, BridgeUi.TITLE);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        card.addView(title);
+
+        TextView desc = BridgeUi.text(this, "1024–65535 · 保存后 MCP 和公网隧道自动重启，隧道地址会变。", 12, BridgeUi.TX2);
+        desc.setLineSpacing(dp(4), 1f);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dlp.topMargin = dp(8);
+        card.addView(desc, dlp);
+
         final EditText input = new EditText(this);
         input.setInputType(InputType.TYPE_CLASS_NUMBER);
         input.setSingleLine(true);
         input.setText(String.valueOf(oldPort));
         input.setSelectAllOnFocus(true);
+        input.setTextSize(20);
+        input.setTypeface(Typeface.MONOSPACE);
         input.setTextColor(BridgeUi.TX);
         input.setHintTextColor(BridgeUi.TX3);
-        FrameLayout box = new FrameLayout(this);
-        box.setPadding(dp(22), dp(8), dp(22), 0);
-        box.addView(input);
+        input.setHint("端口");
+        input.setBackground(BridgeUi.round(this, BridgeUi.SURFACE2, 10, BridgeUi.LINE));
+        input.setPadding(dp(14), dp(12), dp(14), dp(12));
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ilp.topMargin = dp(16);
+        card.addView(input, ilp);
 
-        AlertDialog d = new AlertDialog.Builder(this)
-            .setTitle("监听端口（1024–65535）")
-            .setMessage("修改后 MCP 和公网隧道会自动重启，隧道地址会变。")
-            .setView(box)
-            .setPositiveButton("保存", null)
-            .setNegativeButton("取消", null)
-            .create();
-        d.setOnShowListener(w -> d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+        LinearLayout actions = BridgeUi.horizontal(this);
+        actions.setGravity(Gravity.END);
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        alp.topMargin = dp(16);
+        card.addView(actions, alp);
+
+        TextView cancel = BridgeUi.text(this, "取消", 13, BridgeUi.TX2);
+        cancel.setPadding(dp(18), dp(9), dp(18), dp(9));
+        cancel.setBackground(BridgeUi.round(this, BridgeUi.SURFACE2, 8, BridgeUi.LINE2));
+        cancel.setOnClickListener(v -> d.dismiss());
+        actions.addView(cancel);
+
+        TextView save = BridgeUi.text(this, "保存", 13, BridgeUi.G2);
+        save.setTypeface(Typeface.DEFAULT_BOLD);
+        save.setPadding(dp(20), dp(9), dp(20), dp(9));
+        save.setBackground(BridgeUi.round(this, BridgeUi.G_BG, 8, BridgeUi.G_LINE));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.leftMargin = dp(10);
+        actions.addView(save, slp);
+
+        save.setOnClickListener(v -> {
             String raw = input.getText().toString().trim();
             int newPort;
             try {
@@ -520,8 +563,17 @@ void showPortDialog() {
             d.dismiss();
             refreshService();
             toast("端口已改为 " + newPort + "，服务已重启");
-        }));
+        });
+
+        d.setContentView(card);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(android.graphics.Color.TRANSPARENT));
+            w.setLayout((int) (getResources().getDisplayMetrics().widthPixels * 0.88f),
+                WindowManager.LayoutParams.WRAP_CONTENT);
+        }
         d.show();
+        input.requestFocus();
     }
 
 void confirmRegenerate() {
