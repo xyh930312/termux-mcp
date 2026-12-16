@@ -117,6 +117,18 @@ public final class TermuxMcpServer {
         start(context);
     }
 
+    /** 只重启 MCP 服务与工具会话，不停止隧道（本地端口探活失败时使用）。 */
+    public static synchronized void restartMcpOnly(Context context) {
+        BridgeLog.i(BridgeLog.SERVER, "仅重启 MCP 服务（隧道不动）");
+        if (server != null) {
+            server.stop();
+            server = null;
+        }
+        ShellSessions.get().killAll();
+        clearAlive(context);
+        start(context);
+    }
+
     /** 换 token：旧客户端立刻 401。 */
     public static synchronized String regenerateToken(Context context) {
         String fresh = TokenStore.regenerate(context);

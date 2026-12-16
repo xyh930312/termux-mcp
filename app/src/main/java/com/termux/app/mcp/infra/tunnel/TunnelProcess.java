@@ -1,0 +1,116 @@
+package com.termux.app.mcp.infra.tunnel;
+import com.termux.app.mcp.infra.log.BridgeLog;
+import android.content.Context;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+
+/** 隧道进程辅助：cloudflared 释放、resolv.conf、孤儿进程清扫与端口探测。 */
+final class TunnelProcess {
+    private TunnelProcess() {}
+
+    static File binary(Context c) {
+        File dst = new File(c.getFilesDir(), "cloudflared-termux");
+        if (dst.canExecute() && dst.length() > 1_000_000L) return dst;
+        try {
+            InputStream in = c.getAssets().open("cloudflared-termux-arm64");
+            FileOutputStream out = new FileOutputStream(dst, false);
+            byte[] buf = new byte[1 << 16];
+            int n;
+            long total = 0;
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                total += n;
+            }
+            in.close();
+            out.close();
+            dst.setReadable(true, false);
+            dst.setExecutable(true, false);
+            BridgeLog.i(BridgeLog.TUNNEL, "释放内置 cloudflared " + (total / 1024 / 1024) + " MB");
+            return dst.canExecute() ? dst : null;
+        } catch (Throwable e) {
+            BridgeLog.e(BridgeLog.TUNNEL, "释放 cloudflared 失败", e);
+            return null;
+        }
+    }
+
+    /** cloudflared 是 Go 二进制，读不到 resolv.conf 会退回 [::1]:53 然后解析失败。 */
+    static void ensureResolv(Context c) {
+        try {
+            File files = c.getFilesDir().getParentFile();
+            if (files == null) return;
+            File etc = new File(new File(files, "usr"), "etc");
+            if (!etc.isDirectory() && !etc.mkdirs()) return;
+            File f = new File(etc, "resolv.conf");
+            if (f.isFile() && f.length() > 0) {
+                String cur = readAll(f);
+                if (cur != null && cur.contains("nameserver")) return;
+            }
+            String body = "nameserver 223.5.5.5\nnameserver 119.29.29.29\nnameserver 1.1.1.1\n";
+            FileOutputStream out = new FileOutputStream(f, false);
+            out.write(body.getBytes(StandardCharsets.UTF_8));
+            out.close();
+            BridgeLog.i(BridgeLog.TUNNEL, "DNS: 已写入公网 nameserver");
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // ------------------------------------------------------------ 工具
+
+
+    static int sweepOrphans() {
+        String[] names = new File("/proc").list();
+        if (names == null) return 0;
+        int uid = android.os.Process.myUid();
+        int myPid = android.os.Process.myPid();
+        int killed = 0;
+        for (String n : names) {
+            if (n == null || n.isEmpty() || !Character.isDigit(n.charAt(0))) continue;
+            int pid;
+            try {
+                pid = Integer.parseInt(n);
+            } catch (Throwable e) {
+                continue;
+            }
+            if (pid == myPid) continue;
+            try {
+                String cmd = readAll(new File("/proc/" + n + "/cmdline"));
+                if (cmd == null || !cmd.contains("cloudflared")) continue;
+                String st = readAll(new File("/proc/" + n + "/status"));
+                if (st == null || !st.contains("Uid:\t" + uid + "\t")) continue;
+                Runtime.getRuntime().exec(new String[]{"kill", "-9", n}).waitFor();
+                killed++;
+                BridgeLog.w(BridgeLog.TUNNEL, "清扫孤儿隧道进程 pid=" + pid);
+            } catch (Throwable ignored) {
+            }
+        }
+        return killed;
+    }
+
+
+    static boolean listening(int port, int timeoutMs) {
+        try (Socket s = new Socket()) {
+            s.connect(new InetSocketAddress("127.0.0.1", port), timeoutMs);
+            return true;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    static String readAll(File f) {
+        try (FileInputStream in = new FileInputStream(f)) {
+            byte[] b = new byte[4096];
+            int n = in.read(b);
+            return n <= 0 ? null : new String(b, 0, n, StandardCharsets.UTF_8);
+        } catch (Throwable e) {
+            return null;
+        }
+    }
+
+    // ------------------------------------------------------------ ProcessHost.Sink
+
+}

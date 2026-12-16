@@ -65,6 +65,8 @@ public final class WebOverlayManager {
     public int accentColor;
     /** 自定义 UA；null 表示用 WebView 默认（带 "; wv)" 标记）。 */
     public String userAgent;
+    /** 悬浮窗音频焦点监听器；hide 时按同一个 listener 释放，避免永久占焦点。 */
+    public final android.media.AudioManager.OnAudioFocusChangeListener audioFocusListener = focusChange -> {};
 
     // ------------------------------------------------------------ 多窗口
     //
@@ -620,7 +622,7 @@ public final class WebOverlayManager {
         try {
             android.media.AudioManager am =
                 (android.media.AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
-            am.requestAudioFocus(null, android.media.AudioManager.STREAM_MUSIC,
+            am.requestAudioFocus(audioFocusListener, android.media.AudioManager.STREAM_MUSIC,
                 android.media.AudioManager.AUDIOFOCUS_GAIN);
         } catch (Throwable ignored) {
         }
@@ -685,6 +687,16 @@ public final class WebOverlayManager {
         }
     }
 
+    /** 释放 showOnUi 申请的音频焦点。 */
+    public void releaseAudioFocus() {
+        try {
+            android.media.AudioManager am =
+                (android.media.AudioManager) app.getSystemService(Context.AUDIO_SERVICE);
+            if (am != null) am.abandonAudioFocus(audioFocusListener);
+        } catch (Throwable ignored) {
+        }
+    }
+
     /** 委托到 WebWatcher（监听模块）。 */
     public String watch(String action, String selector, int max, String key, int seconds,
                                String winId) {
@@ -735,17 +747,7 @@ public final class WebOverlayManager {
     public String grant(Context c, String[] perms) {
         if (perms == null || perms.length == 0) return "没有要申请的权限";
         attach(c);
-        if (app == null) return "权限申请弹不出来：应用上下文未就绪，先调一次 web_show 或重试";
-        try {
-            android.content.Intent it = new android.content.Intent(app, BridgeActivity.class);
-            it.setAction(BridgeActivity.ACTION_PERM);
-            it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-            it.putExtra("permissions", perms);
-            app.startActivity(it);
-            return "已弹出权限申请，请在系统弹窗上确认；结果用 web_info 看 permissions 字段";
-        } catch (Throwable t) {
-            return "权限申请弹不出来（可能被系统限制后台弹窗）: " + t;
-        }
+        return WebOverlayDialogs.grant(app, perms);
     }
 
     public String permissionState() {
@@ -759,120 +761,16 @@ public final class WebOverlayManager {
     }
 
     public void dialog(String title, String msg, String ok, String cancel,
-                               final Runnable onOk, final Runnable onCancel) {
-        UI.post(() -> {
-            try {
-                android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(
-                    app, android.R.style.Theme_DeviceDefault_Dialog_Alert);
-                if (title != null) b.setTitle(title);
-                b.setMessage(msg);
-                b.setPositiveButton(ok, (d, w) -> {
-                    try {
-                        onOk.run();
-                    } catch (Throwable ignored) {
-                    }
-                });
-                if (cancel != null) {
-                    b.setNegativeButton(cancel, (d, w) -> {
-                        try {
-                            onCancel.run();
-                        } catch (Throwable ignored) {
-                        }
-                    });
-                }
-                b.setOnCancelListener(d -> {
-                    try {
-                        (onCancel != null ? onCancel : onOk).run();
-                    } catch (Throwable ignored) {
-                    }
-                });
-                android.app.AlertDialog d = b.create();
-                if (d.getWindow() != null) {
-                    d.getWindow().setType(Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                        ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                        : WindowManager.LayoutParams.TYPE_PHONE);
-                }
-                d.show();
-            } catch (Throwable t) {
-                note("error: 对话框弹不出来 " + t);
-                try {
-                    onOk.run();
-                } catch (Throwable ignored) {
-                }
-            }
-        });
+                       final Runnable onOk, final Runnable onCancel) {
+        WebOverlayDialogs.dialog(app, this::note, title, msg, ok, cancel, onOk, onCancel);
     }
 
     public void promptDialog(String msg, String def, final StrCb onOk, final Runnable onCancel) {
-        UI.post(() -> {
-            try {
-                final android.widget.EditText et = new android.widget.EditText(app);
-                et.setText(def == null ? "" : def);
-                android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(
-                    app, android.R.style.Theme_DeviceDefault_Dialog_Alert);
-                b.setTitle(msg == null ? "" : msg);
-                b.setView(et);
-                b.setPositiveButton("确定", (d, w) -> {
-                    try {
-                        onOk.run(et.getText().toString());
-                    } catch (Throwable ignored) {
-                    }
-                });
-                b.setNegativeButton("取消", (d, w) -> {
-                    try {
-                        onCancel.run();
-                    } catch (Throwable ignored) {
-                    }
-                });
-                b.setOnCancelListener(d -> {
-                    try {
-                        onCancel.run();
-                    } catch (Throwable ignored) {
-                    }
-                });
-                android.app.AlertDialog d = b.create();
-                if (d.getWindow() != null) {
-                    d.getWindow().setType(Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
-                        ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                        : WindowManager.LayoutParams.TYPE_PHONE);
-                }
-                d.show();
-            } catch (Throwable t) {
-                note("error: 输入框弹不出来 " + t);
-                try {
-                    onOk.run(def == null ? "" : def);
-                } catch (Throwable ignored) {
-                }
-            }
-        });
+        WebOverlayDialogs.promptDialog(app, this::note, msg, def, onOk, onCancel);
     }
-
-    // ------------------------------------------------------------ 新工具实现
 
     /** MCP 调用线程没有 Looper，所有 View 操作切主线程再回结果。 */
     public String onUi(java.util.concurrent.Callable<String> task) {
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            try {
-                return task.call();
-            } catch (Throwable t) {
-                return "窗口操作失败: " + t;
-            }
-        }
-        final String[] out = new String[1];
-        final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
-        UI.post(() -> {
-            try {
-                out[0] = task.call();
-            } catch (Throwable t) {
-                out[0] = "窗口操作失败: " + t;
-            } finally {
-                latch.countDown();
-            }
-        });
-        try {
-            latch.await(6, java.util.concurrent.TimeUnit.SECONDS);
-        } catch (InterruptedException ignored) {
-        }
-        return out[0] == null ? "窗口操作超时" : out[0];
+        return WebOverlayDialogs.onUi(UI, task);
     }
 }

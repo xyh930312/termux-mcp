@@ -23,7 +23,7 @@ public final class SessionToolSet extends ToolSet {
 
     public String sessionCreate() throws McpToolSpec.McpError {
         try {
-            ShellSessions.Session s = ShellSessions.get().createSession();
+            ShellSession s = ShellSessions.get().createSession();
             return Json.obj("session_id", s.id, "cwd", TermuxEnv.pretty(TermuxEnv.HOME));
         } catch (Exception e) {
             throw new McpToolSpec.McpError(-32001, "开会话失败: " + e);
@@ -46,13 +46,13 @@ public final class SessionToolSet extends ToolSet {
             "count", items.size());
     }
     public String sessionWrite(Map<String, Object> args) throws McpToolSpec.McpError {
-        ShellSessions.Session s = requireSession(args);
+        ShellSession s = requireSession(args);
         String cmd = Json.str(args, "command", "");
         if (cmd.isEmpty()) throw new McpToolSpec.McpError(-32602, "command 不能为空");
         ctx.checkDangerous(cmd);
         long timeout = ctx.clampTimeout(Json.num(args, "timeout_ms", ctx.defaultTimeoutMs));
         try {
-            ShellSessions.Result r = s.run(cmd, timeout);
+            ShellResult r = s.run(cmd, timeout);
             ctx.lastOutput.put(s.id, r.output);
             return Json.obj("session_id", s.id, "exit_code", r.exitCode,
                 "output", r.output, "truncated", r.truncated);
@@ -61,7 +61,7 @@ public final class SessionToolSet extends ToolSet {
         }
     }
     public String sessionRead(Map<String, Object> args) throws McpToolSpec.McpError {
-        ShellSessions.Session s = requireSession(args);
+        ShellSession s = requireSession(args);
         return Json.obj("session_id", s.id, "alive", s.alive(),
             "output", ctx.lastOutput.getOrDefault(s.id, ""));
     }
@@ -73,14 +73,14 @@ public final class SessionToolSet extends ToolSet {
         return Json.obj("killed", id);
     }
     public String sessionResize(Map<String, Object> args) throws McpToolSpec.McpError {
-        ShellSessions.Session s = requireSession(args);
+        ShellSession s = requireSession(args);
         return Json.obj("session_id", s.id, "resized", false,
             "note", "会话不是 PTY，忽略行列参数");
     }
 
-    private ShellSessions.Session requireSession(Map<String, Object> args) throws McpToolSpec.McpError {
+    private ShellSession requireSession(Map<String, Object> args) throws McpToolSpec.McpError {
         String id = Json.str(args, "session_id", "");
-        ShellSessions.Session sess = ShellSessions.get().session(id);
+        ShellSession sess = ShellSessions.get().session(id);
         if (sess == null) throw new McpToolSpec.McpError(-32602, "没有这个会话: " + id);
         return sess;
     }

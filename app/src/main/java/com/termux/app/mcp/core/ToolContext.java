@@ -1,41 +1,23 @@
 package com.termux.app.mcp.core;
-import com.termux.app.mcp.infra.TermuxEnv;
-import android.content.Context;
-
-import com.termux.shared.mcp.Json;
 import com.termux.shared.mcp.McpToolSpec;
-
+import android.content.Context;
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.StandardCopyOption;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.regex.Pattern;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipOutputStream;
 
 /**
- * 工具共享上下文：持有 Host 传入的依赖（字段）与被多组工具复用的方法。
- *
- * <p>由代码生成器从 TermuxToolHost.java 逐字提取，行为与原实现等价。
- * 字段与方法名保持原样，确保搬迁后的工具方法无需改动即可调用。</p>
+ * 工具共享上下文：依赖字段与兼容门面；危险命令、路径与文件辅助分别委托给
+ * {@link DangerGuard}、{@link PathGuard}、{@link ToolFiles}。
  */
 public final class ToolContext {
 
     public static final int MAX_FILE = 4 * 1024 * 1024;
-
     public final Context context;
     public final long defaultTimeoutMs;
     public final long maxTimeoutMs;
     public final boolean allowDangerous;
     public final List<String> roots;
-    /** session_* 组共用的上次输出缓存。 */
-    public final java.util.Map<String, String> lastOutput = new java.util.concurrent.ConcurrentHashMap<>();
+    public final Map<String, String> lastOutput = new java.util.concurrent.ConcurrentHashMap<>();
 
     public ToolContext(Context context, long defaultTimeoutMs, long maxTimeoutMs,
                        boolean allowDangerous, List<String> roots) {
@@ -45,9 +27,6 @@ public final class ToolContext {
         this.allowDangerous = allowDangerous;
         this.roots = roots;
     }
-
-    public static final Pattern SPLIT_CMDS =
-        Pattern.compile("\\s*(?:;|&&|\\|\\||\\n)\\s*");
 
     public static String[] permList(String values) {
         if (values == null || values.trim().isEmpty()) return new String[0];
@@ -67,278 +46,30 @@ public final class ToolContext {
     }
 
     public long clampTimeout(long v) {
-        if (v <= 0) return defaultTimeoutMs;
-        return Math.min(v, maxTimeoutMs);
+        return v <= 0 ? defaultTimeoutMs : Math.min(v, maxTimeoutMs);
     }
 
     public void checkDangerous(String cmd) throws McpToolSpec.McpError {
-        if (allowDangerous) return;
-        String low = cmd == null ? "" : cmd.toLowerCase(java.util.Locale.ROOT);
-        for (String seg : SPLIT_CMDS.split(low)) {
-            String s = seg.trim();
-            if (s.isEmpty()) continue;
-            String[] tok = s.split("\\s+");
-
-            for (String t : tok) {
-                if (t.equals("mkfs") || t.startsWith("mkfs.") || t.equals("fdisk")
-                    || t.equals("reboot") || t.equals("shutdown") || t.equals("halt")
-                    || t.equals("poweroff") || t.equals("wipe")) {
-                    throw blocked("会破坏分区或直接关机/重启（" + t + "）");
-                }
-            }
-            if (s.contains("dd ") && (s.contains("of=/dev/") || s.contains("of=/proc/"))) {
-                throw blocked("dd 直接写裸设备");
-            }
-            if (s.contains(":(){") || s.contains(":(){:|:&};:")) {
-                throw blocked("fork 炸弹");
-            }
-
-            int rmAt = -1;
-            for (int i = 0; i < tok.length; i++) {
-                if (tok[i].equals("rm") || tok[i].endsWith("/rm")) {
-                    rmAt = i;
-                    break;
-                }
-            }
-            if (rmAt >= 0) {
-                boolean rec = false;
-                boolean force = false;
-                for (int i = rmAt + 1; i < tok.length; i++) {
-                    String t = tok[i];
-                    if (t.equals("--recursive")) {
-                        rec = true;
-                    } else if (t.equals("--force")) {
-                        force = true;
-                    } else if (t.startsWith("-")) {
-                        if (t.contains("r")) rec = true;
-                        if (t.contains("f")) force = true;
-                    } else if (rec || force) {
-                        if (t.equals("/") || t.equals("/*") || t.equals("~") || t.equals("~/")
-                            || t.equals("$home") || t.equals("$home/") || t.equals("${home}")
-                            || t.equals("/data") || t.equals("/system") || t.equals("/sdcard")
-                            || t.equals("/storage")) {
-                            throw blocked("递归删除指向 " + t);
-                        }
-                    }
-                }
-            }
-
-            if (tok[0].equals("mv") && tok.length > 1
-                && (tok[1].equals("/") || tok[1].equals("~"))) {
-                throw blocked("mv 搬动根目录/家目录");
-            }
-            if (tok[0].equals("find") && s.contains(" -delete")
-                && (s.startsWith("find / ") || s.contains("find / -"))) {
-                throw blocked("find / -delete 扫根目录");
-            }
-            if (tok[0].equals("chmod") && s.contains("777")
-                && (s.endsWith(" /") || s.endsWith(" /*"))) {
-                throw blocked("chmod 777 根目录");
-            }
-        }
+        DangerGuard.checkDangerous(cmd, allowDangerous);
     }
-
-    public McpToolSpec.McpError blocked(String what) {
-        return new McpToolSpec.McpError(-32001, "已拦截高危操作：" + what
-            + "。这是防手滑，不是安全边界；确要执行请在设置里打开「允许高危命令」。", "blocked");
-    }
-
+    public McpToolSpec.McpError blocked(String what) { return DangerGuard.blocked(what); }
     public File requireFile(Map<String, Object> args, String key) throws McpToolSpec.McpError {
-        String path = Json.str(args, key, "");
-        if (path.isEmpty()) throw new McpToolSpec.McpError(-32602, key + " 不能为空");
-        if (path.equals("~")) path = TermuxEnv.HOME;
-        else if (path.startsWith("~/")) path = TermuxEnv.HOME + path.substring(1);
-        else if (!path.startsWith("/")) path = TermuxEnv.HOME + "/" + path;
-        File f = new File(path);
-        checkRoot(f);
-        return f;
+        return PathGuard.requireFile(roots, args, key);
     }
-
-    public void checkRoot(File f) throws McpToolSpec.McpError {
-        if (roots == null || roots.isEmpty()) return;
-        String real = canonical(f.getPath());
-        for (String r : roots) {
-            String rr = canonical(r);
-            if (real.equals(rr) || real.startsWith(rr.endsWith("/") ? rr : rr + "/")) return;
-        }
-        throw new McpToolSpec.McpError(-32001, "路径越界: " + TermuxEnv.pretty(f.getPath())
-            + "\n允许的范围: " + android.text.TextUtils.join("、", roots), "out_of_root");
+    public void checkRoot(File f) throws McpToolSpec.McpError { PathGuard.checkRoot(roots, f); }
+    public static String canonical(String p) { return PathGuard.canonical(p); }
+    public static String decodeUtf8(byte[] buf) { return ToolFiles.decodeUtf8(buf); }
+    public static String typeOf(File f) { return ToolFiles.typeOf(f); }
+    public static long lstatSize(File f) { return ToolFiles.lstatSize(f); }
+    public static boolean deleteTree(File f) { return ToolFiles.deleteTree(f); }
+    public static String shellArg(String s) { return ToolFiles.shellArg(s); }
+    public static List<String> strList(Map<String, Object> args, String key) { return ToolFiles.strList(args, key); }
+    public static String probeOne(String url, long timeoutMs) { return ToolFiles.probeOne(url, timeoutMs); }
+    public static void zipTree(File src, File out) throws Exception { ToolFiles.zipTree(src, out); }
+    public static String hex(byte[] d) { return ToolFiles.hex(d); }
+    public static String tail(String s, int max) { return ToolFiles.tail(s, max); }
+    public static List<String> defaultRoots() { return ToolFiles.defaultRoots(); }
+    public static void copyTree(java.nio.file.Path src, java.nio.file.Path dst, boolean overwrite) throws Exception {
+        ToolFiles.copyTree(src, dst, overwrite);
     }
-
-    public static String canonical(String p) {
-        try {
-            return new File(p).getCanonicalPath();
-        } catch (Throwable e) {
-            return new File(p).getAbsolutePath();
-        }
-    }
-
-    public static String decodeUtf8(byte[] buf) {
-        try {
-            java.nio.charset.CharsetDecoder dec = StandardCharsets.UTF_8.newDecoder()
-                .onMalformedInput(java.nio.charset.CodingErrorAction.REPLACE)
-                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPLACE);
-            java.nio.CharBuffer cb = java.nio.CharBuffer.allocate(buf.length + 16);
-            dec.decode(java.nio.ByteBuffer.wrap(buf), cb, true);
-            dec.flush(cb);
-            cb.flip();
-            return cb.toString();
-        } catch (Throwable e) {
-            return new String(buf, StandardCharsets.UTF_8);
-        }
-    }
-
-    public static String typeOf(File f) {
-        if (Files.isSymbolicLink(f.toPath())) return "link";
-        if (f.isDirectory()) return "dir";
-        if (f.isFile()) return "file";
-        return "other";
-    }
-
-    public static long lstatSize(File f) {
-        try {
-            Object v = Files.getAttribute(f.toPath(), "unix:size", java.nio.file.LinkOption.NOFOLLOW_LINKS);
-            return ((Number) v).longValue();
-        } catch (Throwable e) {
-            return f.length();
-        }
-    }
-
-    public static boolean deleteTree(File f) {
-        if (Files.isSymbolicLink(f.toPath())) return f.delete();
-        File[] kids = f.listFiles();
-        if (kids != null) {
-            for (File k : kids) deleteTree(k);
-        }
-        return f.delete();
-    }
-
-    public static String shellArg(String s) {
-        return "'" + s.replace("'", "'\\''") + "'";
-    }
-
-    public static List<String> strList(Map<String, Object> args, String key) {
-        List<String> out = new ArrayList<>();
-        Object v = args == null ? null : args.get(key);
-        if (v == null) return out;
-        if (v instanceof List) {
-            for (Object o : (List<?>) v) {
-                if (o == null) continue;
-                String x = String.valueOf(o).trim();
-                if (!x.isEmpty()) out.add(x);
-            }
-        } else {
-            for (String x : String.valueOf(v).split("[\\s,]+")) {
-                if (!x.trim().isEmpty()) out.add(x.trim());
-            }
-        }
-        return out;
-    }
-
-    public static String probeOne(String url, long timeoutMs) {
-        long t0 = System.currentTimeMillis();
-        java.net.HttpURLConnection c = null;
-        try {
-            c = (java.net.HttpURLConnection) new java.net.URL(url).openConnection();
-            c.setInstanceFollowRedirects(false);
-            c.setConnectTimeout((int) Math.min(timeoutMs, 60000));
-            c.setReadTimeout((int) Math.min(timeoutMs, 60000));
-            c.setRequestMethod("GET");
-            c.setRequestProperty("User-Agent", "termux-mcp");
-            int code = c.getResponseCode();
-            String loc = c.getHeaderField("Location");
-            return Json.obj("url", url, "status", code, "ms", System.currentTimeMillis() - t0,
-                "redirect", loc == null ? "" : loc, "ok", code >= 200 && code < 400);
-        } catch (Throwable e) {
-            return Json.obj("url", url, "status", 0, "ms", System.currentTimeMillis() - t0,
-                "error", String.valueOf(e), "ok", false);
-        } finally {
-            if (c != null) c.disconnect();
-        }
-    }
-
-    public static void zipTree(File src, File out) throws Exception {
-        final java.nio.file.Path base = src.isDirectory()
-            ? src.toPath() : src.toPath().getParent();
-        try (java.util.zip.ZipOutputStream zos =
-                 new java.util.zip.ZipOutputStream(new FileOutputStream(out))) {
-            if (src.isFile()) {
-                zos.putNextEntry(new java.util.zip.ZipEntry(src.getName()));
-                try (FileInputStream in = new FileInputStream(src)) {
-                    byte[] buf = new byte[64 * 1024];
-                    int n;
-                    while ((n = in.read(buf)) > 0) zos.write(buf, 0, n);
-                }
-                zos.closeEntry();
-                return;
-            }
-            Files.walkFileTree(src.toPath(),
-                new java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
-                    @Override
-                    public java.nio.file.FileVisitResult preVisitDirectory(java.nio.file.Path dir,
-                        java.nio.file.attribute.BasicFileAttributes a) throws java.io.IOException {
-                        String rel = base.relativize(dir).toString().replace(File.separatorChar, '/');
-                        if (!rel.isEmpty()) zos.putNextEntry(new java.util.zip.ZipEntry(rel + "/"));
-                        return java.nio.file.FileVisitResult.CONTINUE;
-                    }
-
-                    @Override
-                    public java.nio.file.FileVisitResult visitFile(java.nio.file.Path file,
-                        java.nio.file.attribute.BasicFileAttributes a) throws java.io.IOException {
-                        String rel = base.relativize(file).toString().replace(File.separatorChar, '/');
-                        zos.putNextEntry(new java.util.zip.ZipEntry(rel));
-                        Files.copy(file, zos);
-                        zos.closeEntry();
-                        return java.nio.file.FileVisitResult.CONTINUE;
-                    }
-                });
-        }
-    }
-
-    public static String hex(byte[] d) {
-        StringBuilder sb = new StringBuilder(d.length * 2);
-        for (byte b : d) sb.append(String.format("%02x", b));
-        return sb.toString();
-    }
-
-    public static String tail(String s, int max) {
-        if (s == null) return "";
-        String t = s.trim();
-        return t.length() <= max ? t : t.substring(t.length() - max);
-    }
-
-    public static java.util.List<String> defaultRoots() {
-        java.util.List<String> r = new java.util.ArrayList<String>();
-        r.add(TermuxEnv.HOME);
-        r.add(TermuxEnv.PREFIX);
-        r.add("/data/data/com.termux");
-        r.add("/sdcard");
-        r.add("/storage/emulated/0");
-        r.add("/data/local/tmp");
-        return r;
-    }
-
-    public static void copyTree(final java.nio.file.Path src, final java.nio.file.Path dst,
-                                 final boolean overwrite) throws Exception {
-        Files.walkFileTree(src, new java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
-            @Override
-            public java.nio.file.FileVisitResult preVisitDirectory(java.nio.file.Path dir,
-                java.nio.file.attribute.BasicFileAttributes a) throws java.io.IOException {
-                java.nio.file.Path target = dst.resolve(src.relativize(dir).toString());
-                if (!Files.isDirectory(target)) Files.createDirectories(target);
-                return java.nio.file.FileVisitResult.CONTINUE;
-            }
-
-            @Override
-            public java.nio.file.FileVisitResult visitFile(java.nio.file.Path file,
-                java.nio.file.attribute.BasicFileAttributes a) throws java.io.IOException {
-                java.nio.file.Path target = dst.resolve(src.relativize(file).toString());
-                Files.copy(file, target, overwrite
-                    ? new java.nio.file.CopyOption[]{StandardCopyOption.REPLACE_EXISTING}
-                    : new java.nio.file.CopyOption[]{});
-                return java.nio.file.FileVisitResult.CONTINUE;
-            }
-        });
-    }
-
 }

@@ -117,8 +117,9 @@ public final class WebGestures {
                     WebOverlayManager.Win win = winOfHost(wHost);
                     if (win != null) {
                         win.sizeW = wNew;
+                        int barPx = win.barHeightPx > 0 ? win.barHeightPx : owner.barHeightPx;
                         // owner.sizeH 统一存“内容高”（不含顶栏），和 show 时 owner.sizeH + barH 保持一致
-                        win.sizeH = Math.max(BridgeUi.dp(owner.app, 90), hNew - owner.barHeightPx);
+                        win.sizeH = Math.max(BridgeUi.dp(owner.app, 90), hNew - barPx);
                         win.params = wParams;
                         if (win == owner.cur) {
                             owner.sizeW= win.sizeW;

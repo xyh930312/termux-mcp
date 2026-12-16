@@ -1,4 +1,5 @@
 package com.termux.app.mcp.tools.dev;
+import com.termux.app.mcp.tools.session.ShellResult;
 import com.termux.app.mcp.core.Specs;
 import com.termux.app.mcp.core.ToolContext;
 import com.termux.app.mcp.core.ToolRegistry;
@@ -158,7 +159,7 @@ public final class SysToolSet extends ToolSet {
             + "echo build_id=$(getprop ro.build.display.id);"
             + "echo soc=$(getprop ro.soc.model);";
         try {
-            ShellSessions.Result r = ShellSessions.get().exec(cmd, 15000);
+            ShellResult r = ShellSessions.get().exec(cmd, 15000);
             java.util.LinkedHashMap<String, Object> m = new java.util.LinkedHashMap<>();
             for (String line : r.output.split("\n")) {
                 int i = line.indexOf('=');

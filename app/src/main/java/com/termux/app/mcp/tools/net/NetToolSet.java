@@ -1,4 +1,5 @@
 package com.termux.app.mcp.tools.net;
+import com.termux.app.mcp.tools.session.ShellResult;
 import com.termux.app.mcp.core.Specs;
 import com.termux.app.mcp.core.ToolContext;
 import com.termux.app.mcp.core.ToolRegistry;
@@ -103,7 +104,7 @@ public final class NetToolSet extends ToolSet {
             }
             long timeout = ctx.clampTimeout(Json.num(args, "timeout_ms", 180000));
             try {
-                ShellSessions.Result r = ShellSessions.get().exec(cmd + " 2>&1", timeout);
+                ShellResult r = ShellSessions.get().exec(cmd + " 2>&1", timeout);
                 if (r.exitCode != 0) {
                     throw new McpToolSpec.McpError(-32001, "解包失败(exit " + r.exitCode + "): " + ctx.tail(r.output, 500));
                 }
@@ -134,7 +135,7 @@ public final class NetToolSet extends ToolSet {
                 String cmd = "tar " + flag + " " + ctx.shellArg(out.getPath())
                     + " -C " + ctx.shellArg(base.getPath()) + " " + ctx.shellArg(src.getName());
                 long timeout = ctx.clampTimeout(Json.num(args, "timeout_ms", 180000));
-                ShellSessions.Result r = ShellSessions.get().exec(cmd + " 2>&1", timeout);
+                ShellResult r = ShellSessions.get().exec(cmd + " 2>&1", timeout);
                 if (r.exitCode != 0) {
                     throw new McpToolSpec.McpError(-32001, "打包失败(exit " + r.exitCode + "): " + ctx.tail(r.output, 400));
                 }

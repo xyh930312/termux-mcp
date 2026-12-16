@@ -1,4 +1,5 @@
 package com.termux.app.mcp.tools.exec;
+import com.termux.app.mcp.tools.session.ShellResult;
 import com.termux.app.mcp.core.Specs;
 import com.termux.app.mcp.core.ToolContext;
 import com.termux.app.mcp.core.ToolRegistry;
@@ -26,7 +27,7 @@ public final class ExecToolSet extends ToolSet {
         long timeout = ctx.clampTimeout(Json.num(args, "timeout_ms", ctx.defaultTimeoutMs));
         long t0 = System.currentTimeMillis();
         try {
-            ShellSessions.Result r = ShellSessions.get().exec(cmd, timeout);
+            ShellResult r = ShellSessions.get().exec(cmd, timeout);
             if (r.exitCode == 124) BridgeLog.detailFail("超时 " + timeout + "ms");
             else BridgeLog.exit(r.exitCode);
             BridgeLog.detail(cmd);

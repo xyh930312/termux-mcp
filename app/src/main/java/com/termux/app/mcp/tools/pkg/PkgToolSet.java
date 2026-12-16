@@ -1,4 +1,5 @@
 package com.termux.app.mcp.tools.pkg;
+import com.termux.app.mcp.tools.session.ShellResult;
 import com.termux.app.mcp.core.Specs;
 import com.termux.app.mcp.core.ToolContext;
 import com.termux.app.mcp.core.ToolRegistry;
@@ -26,7 +27,7 @@ public final class PkgToolSet extends ToolSet {
         if (q.isEmpty()) throw new McpToolSpec.McpError(-32602, "query 不能为空");
         long timeout = ctx.clampTimeout(Json.num(args, "timeout_ms", 45000));
         try {
-            ShellSessions.Result r = ShellSessions.get().exec("pkg search -- " + ctx.shellArg(q) + " 2>&1", timeout);
+            ShellResult r = ShellSessions.get().exec("pkg search -- " + ctx.shellArg(q) + " 2>&1", timeout);
             BridgeLog.detail("query=" + q + " · exit=" + r.exitCode);
             // pkg 会先刷镜像、打 apt 警告，只留 "包名/源 版本 架构" 这种行
             StringBuilder out = new StringBuilder();

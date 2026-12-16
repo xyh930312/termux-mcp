@@ -202,11 +202,18 @@ public final class WebWatcher {
                 if (all) mgr.WATCH_BUF.clear();
                 else dropKeyLocked(k);
             }
-            if (mgr.web != null) {
+            java.util.List<android.webkit.WebView> views = new java.util.ArrayList<>();
+            synchronized (mgr.WINS) {
+                for (WebOverlayManager.Win w : mgr.WINS.values()) {
+                    if (w != null && w.web != null && !views.contains(w.web)) views.add(w.web);
+                }
+            }
+            if (mgr.web != null && !views.contains(mgr.web)) views.add(mgr.web);
+            for (final android.webkit.WebView wv : views) {
                 for (final String kk : ks) {
                     mgr.onUi(() -> {
                         try {
-                            mgr.web.evaluateJavascript("(function(){try{var K=" + Json.quote(kk)
+                            wv.evaluateJavascript("(function(){try{var K=" + Json.quote(kk)
                                 + ";if(window.__mcpWatch&&window.__mcpWatch[K]){"
                                 + "window.__mcpWatch[K].disconnect();"
                                 + "delete window.__mcpWatch[K];}}catch(e){}return 'ok';})()", null);
