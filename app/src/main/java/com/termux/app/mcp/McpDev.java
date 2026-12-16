@@ -985,7 +985,7 @@ public final class McpDev {
             else ok = lm.registerGnssStatusCallback(cb);
             if (!ok) return "注册 GNSS 回调失败：可能没有定位权限（先给 ACCESS_FINE_LOCATION）";
             // 很多机型不主动推 GnssStatus：先发起一次 GPS 定位把 GNSS 引擎叫醒
-            try { lm.requestSingleUpdate(LocationManager.GPS_PROVIDER, kick, new Handler(Looper.getMainLooper())); } catch (Throwable ignored) {}
+            try { lm.requestSingleUpdate(LocationManager.GPS_PROVIDER, kick, Looper.getMainLooper()); } catch (Throwable ignored) {}
             try { latch.await(wait, TimeUnit.MILLISECONDS); } catch (InterruptedException ignored) {}
         } catch (SecurityException se) {
             throw new McpToolSpec.McpError(-32001, "没有定位权限：先给 ACCESS_FINE_LOCATION", "permission_denied");
