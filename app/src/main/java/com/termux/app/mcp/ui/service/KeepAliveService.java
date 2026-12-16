@@ -123,7 +123,7 @@ public class KeepAliveService extends Service {
     private String statusLine() {
         String url = BridgePrefs.getTunnelUrl(this);
         if (url != null && !url.isEmpty()) return url.replace("https://", "");
-        switch (TunnelManager.state()) {
+        switch (com.termux.app.TermuxApplication.mcpDependencies().tunnel().state()) {
             case STARTING: return "正在建立隧道…";
             case BACKOFF:  return "隧道重试中…";
             case STOPPED:  return "隧道未启动";
@@ -133,7 +133,7 @@ public class KeepAliveService extends Service {
 
     /** 标题里的状态词：通知栏只有一行，用四态粗粒度，和 HTTP 一样以能不能用为准。 */
     private String stateWord() {
-        switch (TunnelManager.state()) {
+        switch (com.termux.app.TermuxApplication.mcpDependencies().tunnel().state()) {
             case UP:       return "已连接";
             case STARTING: return "连接中";
             case BACKOFF:  return "等待重试";

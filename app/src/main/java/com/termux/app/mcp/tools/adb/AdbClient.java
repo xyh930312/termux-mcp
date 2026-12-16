@@ -5,14 +5,11 @@ import java.util.List;
 
 /** ADB over USB 门面：协议连接、密钥、传输与工具声明分别委托子模块。 */
 public final class AdbClient {
-    private static final AdbClient INSTANCE = new AdbClient();
-    public static AdbClient get() { return INSTANCE; }
-
     private final AdbKeyManager keys = new AdbKeyManager();
     private final AdbProtocol proto = new AdbProtocol(keys);
     private final AdbTransfer transfer = new AdbTransfer(proto);
 
-    private AdbClient() {}
+    public AdbClient() {}
 
     public synchronized String connect(Context c, int deviceId, int timeoutMs) throws McpToolSpec.McpError {
         proto.ensure(c);

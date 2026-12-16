@@ -1,5 +1,5 @@
 package com.termux.app.mcp.tools.adb;
-import com.termux.app.mcp.core.Specs;
+import com.termux.app.mcp.tools.adb.AdbSpecs;
 import com.termux.app.mcp.core.ToolContext;
 import com.termux.app.mcp.core.ToolRegistry;
 import com.termux.app.mcp.core.ToolSet;
@@ -14,28 +14,33 @@ import com.termux.shared.mcp.Json;
  */
 public final class AdbToolSet extends ToolSet {
 
-    public AdbToolSet(ToolContext ctx) { super(ctx); }
+    private final com.termux.app.mcp.tools.ToolDependencies deps;
+
+    public AdbToolSet(ToolContext ctx, com.termux.app.mcp.tools.ToolDependencies deps) {
+        super(ctx);
+        this.deps = deps;
+    }
 
     public void register(ToolRegistry reg) {
-        reg.register(make(Specs.adb_connect, a -> AdbClient.get().connect(ctx.context,
+        reg.register(make(AdbSpecs.adb_connect, a -> deps.adb().connect(ctx.context,
                 (int) Json.num(a, "device_id", -1), (int) Json.num(a, "timeout_ms", 30000))));
-        reg.register(make(Specs.adb_status, a -> AdbClient.get().status()));
-        reg.register(make(Specs.adb_shell, a -> Json.obj("output",
-                AdbClient.get().shell(Json.str(a, "command", ""), (int) Json.num(a, "timeout_ms", 30000)))));
-        reg.register(make(Specs.adb_push, a -> AdbClient.get().push(Json.str(a, "local", ""),
+        reg.register(make(AdbSpecs.adb_status, a -> deps.adb().status()));
+        reg.register(make(AdbSpecs.adb_shell, a -> Json.obj("output",
+                deps.adb().shell(Json.str(a, "command", ""), (int) Json.num(a, "timeout_ms", 30000)))));
+        reg.register(make(AdbSpecs.adb_push, a -> deps.adb().push(Json.str(a, "local", ""),
                 Json.str(a, "remote", ""), (int) Json.num(a, "mode", 0100644),
                 (int) Json.num(a, "timeout_ms", 120000))));
-        reg.register(make(Specs.adb_pull, a -> AdbClient.get().pull(Json.str(a, "remote", ""),
+        reg.register(make(AdbSpecs.adb_pull, a -> deps.adb().pull(Json.str(a, "remote", ""),
                 Json.str(a, "local", ""), (int) Json.num(a, "timeout_ms", 120000))));
-        reg.register(make(Specs.adb_ls, a -> AdbClient.get().ls(Json.str(a, "path", "/sdcard"),
+        reg.register(make(AdbSpecs.adb_ls, a -> deps.adb().ls(Json.str(a, "path", "/sdcard"),
                 (int) Json.num(a, "timeout_ms", 30000))));
-        reg.register(make(Specs.adb_stat, a -> AdbClient.get().stat(Json.str(a, "path", ""),
+        reg.register(make(AdbSpecs.adb_stat, a -> deps.adb().stat(Json.str(a, "path", ""),
                 (int) Json.num(a, "timeout_ms", 30000))));
-        reg.register(make(Specs.adb_install, a -> AdbClient.get().install(Json.str(a, "apk", ""),
+        reg.register(make(AdbSpecs.adb_install, a -> deps.adb().install(Json.str(a, "apk", ""),
                 Json.bool(a, "reinstall", true), (int) Json.num(a, "timeout_ms", 180000))));
-        reg.register(make(Specs.adb_screencap, a -> AdbClient.get().screencap(Json.str(a, "local", ""),
+        reg.register(make(AdbSpecs.adb_screencap, a -> deps.adb().screencap(Json.str(a, "local", ""),
                 (int) Json.num(a, "timeout_ms", 60000))));
-        reg.register(make(Specs.adb_close, a -> AdbClient.get().close()));
+        reg.register(make(AdbSpecs.adb_close, a -> deps.adb().close()));
     }
 
 }

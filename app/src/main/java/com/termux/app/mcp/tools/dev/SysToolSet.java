@@ -1,6 +1,6 @@
 package com.termux.app.mcp.tools.dev;
 import com.termux.app.mcp.tools.session.ShellResult;
-import com.termux.app.mcp.core.Specs;
+import com.termux.app.mcp.tools.dev.SysSpecs;
 import com.termux.app.mcp.core.ToolContext;
 import com.termux.app.mcp.core.ToolRegistry;
 import com.termux.app.mcp.core.ToolSet;
@@ -16,12 +16,17 @@ import java.util.concurrent.*;
 
 /** SysToolSet：由 gen_all_tools.py 从 TermuxToolHost 逐字提取生成。 */
 public final class SysToolSet extends ToolSet {
-    public SysToolSet(ToolContext ctx) { super(ctx); }
+    private final com.termux.app.mcp.tools.ToolDependencies deps;
+
+    public SysToolSet(ToolContext ctx, com.termux.app.mcp.tools.ToolDependencies deps) {
+        super(ctx);
+        this.deps = deps;
+    }
 
     public void register(ToolRegistry reg) {
-        reg.register(make(Specs.logcat, this::logcat));
-        reg.register(make(Specs.open_settings, this::openSettings));
-        reg.register(make(Specs.sys_info, a -> sysInfo()));
+        reg.register(make(SysSpecs.logcat, this::logcat));
+        reg.register(make(SysSpecs.open_settings, this::openSettings));
+        reg.register(make(SysSpecs.sys_info, a -> sysInfo()));
     }
 
     public String logcat(Map<String, Object> args) throws McpToolSpec.McpError {
@@ -95,8 +100,14 @@ public final class SysToolSet extends ToolSet {
         return "共 " + n + " 行（uid 内，含本应用与 Termux）：\n" + out;
     }
     public String openSettings(Map<String, Object> args) throws McpToolSpec.McpError {
-        String target = Json.str(args, "target", "app");
+        String target = Json.str(args, "target", "app").trim();
         if (ctx.context == null) throw new McpToolSpec.McpError(-32001, "没有 Context，打不开设置页");
+        if (!(target.equals("app") || target.equals("overlay") || target.equals("battery")
+            || target.equals("notification_listener") || target.equals("usage")
+            || target.equals("write_settings") || target.equals("storage"))) {
+            throw new McpToolSpec.McpError(-32602, "不支持的 target: " + target
+                + "（可选 app/overlay/battery/notification_listener/usage/write_settings/storage）");
+        }
         android.content.Intent intent;
         try {
             switch (target) {
@@ -128,6 +139,7 @@ public final class SysToolSet extends ToolSet {
                         android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
                         android.net.Uri.parse("package:" + ctx.context.getPackageName()));
                     break;
+                case "app":
                 default:
                     intent = new android.content.Intent(
                         android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -159,7 +171,7 @@ public final class SysToolSet extends ToolSet {
             + "echo build_id=$(getprop ro.build.display.id);"
             + "echo soc=$(getprop ro.soc.model);";
         try {
-            ShellResult r = ShellSessions.get().exec(cmd, 15000);
+            ShellResult r = deps.sessions().exec(cmd, 15000);
             java.util.LinkedHashMap<String, Object> m = new java.util.LinkedHashMap<>();
             for (String line : r.output.split("\n")) {
                 int i = line.indexOf('=');

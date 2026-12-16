@@ -5,7 +5,7 @@ Manifest 的 package/namespace 是 com.termux，形如 ".app.mcp.ui.X" 的相对
 解析为 "com.termux.app.mcp.ui.X"；必须能在 java 源码中找到对应类。
 """
 import os, re, sys
-ROOT = sys.argv[1] if len(sys.argv)>1 else '/workspace/termux-mcp-refactored'
+ROOT = sys.argv[1] if len(sys.argv)>1 else os.path.dirname(os.path.abspath(__file__))
 MANIFEST = os.path.join(ROOT,'app/src/main/AndroidManifest.xml')
 JBASE = os.path.join(ROOT,'app/src/main/java')
 

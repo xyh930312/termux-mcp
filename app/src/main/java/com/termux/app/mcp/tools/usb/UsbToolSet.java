@@ -1,5 +1,5 @@
 package com.termux.app.mcp.tools.usb;
-import com.termux.app.mcp.core.Specs;
+import com.termux.app.mcp.tools.usb.UsbSpecs;
 import com.termux.app.mcp.core.ToolContext;
 import com.termux.app.mcp.core.ToolRegistry;
 import com.termux.app.mcp.core.ToolSet;
@@ -14,28 +14,33 @@ import com.termux.shared.mcp.Json;
  */
 public final class UsbToolSet extends ToolSet {
 
-    public UsbToolSet(ToolContext ctx) { super(ctx); }
+    private final com.termux.app.mcp.tools.ToolDependencies deps;
+
+    public UsbToolSet(ToolContext ctx, com.termux.app.mcp.tools.ToolDependencies deps) {
+        super(ctx);
+        this.deps = deps;
+    }
 
     public void register(ToolRegistry reg) {
-        reg.register(make(Specs.usb_list, a -> UsbSession.get().list(ctx.context)));
-        reg.register(make(Specs.usb_open, a -> UsbSession.get().open(ctx.context,
+        reg.register(make(UsbSpecs.usb_list, a -> deps.usb().list(ctx.context)));
+        reg.register(make(UsbSpecs.usb_open, a -> deps.usb().open(ctx.context,
                 Json.num(a, "device_id", -1), (int) Json.num(a, "vid", 0),
                 (int) Json.num(a, "pid", 0), (int) Json.num(a, "timeout_ms", 25000))));
-        reg.register(make(Specs.usb_close, a -> UsbSession.get().close()));
-        reg.register(make(Specs.usb_claim, a -> UsbSession.get().claim(Json.num(a, "interface_id", -1),
+        reg.register(make(UsbSpecs.usb_close, a -> deps.usb().close()));
+        reg.register(make(UsbSpecs.usb_claim, a -> deps.usb().claim(Json.num(a, "interface_id", -1),
                 Json.bool(a, "force", true))));
-        reg.register(make(Specs.usb_release, a -> UsbSession.get().release(Json.num(a, "interface_id", -1))));
-        reg.register(make(Specs.usb_control, a -> UsbSession.get().control(Json.num(a, "request_type", 0x80),
+        reg.register(make(UsbSpecs.usb_release, a -> deps.usb().release(Json.num(a, "interface_id", -1))));
+        reg.register(make(UsbSpecs.usb_control, a -> deps.usb().control(Json.num(a, "request_type", 0x80),
                 Json.num(a, "request", 0), Json.num(a, "value", 0),
                 Json.num(a, "index", 0), Json.str(a, "data_hex", ""),
                 (int) Json.num(a, "length", 0), (int) Json.num(a, "timeout_ms", 1000))));
-        reg.register(make(Specs.usb_bulk, a -> UsbSession.get().bulk((int) Json.num(a, "endpoint", -1),
+        reg.register(make(UsbSpecs.usb_bulk, a -> deps.usb().bulk((int) Json.num(a, "endpoint", -1),
                 Json.str(a, "hex", ""), (int) Json.num(a, "length", 0),
                 (int) Json.num(a, "timeout_ms", 1000), false)));
-        reg.register(make(Specs.usb_interrupt, a -> UsbSession.get().bulk((int) Json.num(a, "endpoint", -1),
+        reg.register(make(UsbSpecs.usb_interrupt, a -> deps.usb().bulk((int) Json.num(a, "endpoint", -1),
                 Json.str(a, "hex", ""), (int) Json.num(a, "length", 0),
                 (int) Json.num(a, "timeout_ms", 1000), true)));
-        reg.register(make(Specs.usb_monitor, a -> UsbSession.get().monitor(Json.bool(a, "clear", false))));
+        reg.register(make(UsbSpecs.usb_monitor, a -> deps.usb().monitor(Json.bool(a, "clear", false))));
     }
 
 }

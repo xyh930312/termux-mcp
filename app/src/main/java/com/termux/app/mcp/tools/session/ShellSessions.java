@@ -9,14 +9,11 @@ import java.util.Set;
  * {@link SessionRegistry}/{@link ShellSession} 持有。
  */
 public final class ShellSessions {
-    private static final ShellSessions INSTANCE = new ShellSessions();
-    public static ShellSessions get() { return INSTANCE; }
-
     public static final int MAX_OUTPUT = 256 * 1024;
     private final SessionRegistry registry = new SessionRegistry();
     private java.util.concurrent.ScheduledExecutorService idle;
 
-    private ShellSessions() {}
+    public ShellSessions() {}
 
     public ShellResult exec(String command, long timeoutMs) throws IOException {
         return ShellExecutor.exec(command, timeoutMs);

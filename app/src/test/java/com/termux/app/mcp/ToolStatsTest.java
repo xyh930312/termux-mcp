@@ -1,5 +1,5 @@
 package com.termux.app.mcp;
-import com.termux.app.mcp.server.ToolStats;
+import com.termux.app.mcp.core.ToolStats;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -18,7 +18,7 @@ public class ToolStatsTest {
 
     @Before
     public void setUp() {
-        stats = ToolStats.get();
+        stats = new ToolStats();
         stats.clear();
         stats.lastCount = 0;
     }

@@ -9,7 +9,7 @@ import com.termux.app.mcp.infra.tunnel.TunnelManager;
 import com.termux.app.mcp.infra.ui.BridgeUi;
 import com.termux.app.mcp.server.TermuxMcpServer;
 import com.termux.app.mcp.server.TermuxToolHost;
-import com.termux.app.mcp.server.ToolStats;
+import com.termux.app.mcp.core.ToolStats;
 import com.termux.app.mcp.ui.overlay.IconView;
 import com.termux.app.mcp.ui.overlay.SparkView;
 import com.termux.app.mcp.ui.overlay.ToggleView;
@@ -186,7 +186,7 @@ void renderTools() {
             allTools = new TermuxToolHost(null, 60_000L, 600_000L,
                 BridgePrefs.allowDangerous(this),
                 TermuxToolHost.defaultRoots()).listTools();
-            ToolStats.get().lastCount = allTools.size();
+            com.termux.app.TermuxApplication.mcpDependencies().stats().lastCount = allTools.size();
         }
         refreshEnabledStat();
         callsStat.setText(String.valueOf(TermuxToolHost.totalCalls()));

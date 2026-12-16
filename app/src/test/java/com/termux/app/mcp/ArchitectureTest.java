@@ -108,7 +108,7 @@ public class ArchitectureTest {
             "tools/dev/reader/SensorReader.java", "tools/dev/reader/LocationReader.java",
             "tools/dev/DeviceSetter.java", "ui/settings/LogScreen.java",
             "ui/settings/SessionsScreen.java", "infra/TokenStore.java",
-            "server/ToolStats.java",
+            "core/ToolStats.java",
         };
         for (String rel : expected) {
             assertTrue("缺少拆出的类: " + rel, new File(SRC, rel).exists());
@@ -122,6 +122,43 @@ public class ArchitectureTest {
             String src = read(f);
             assertFalse("残留过时的 119 工具注释: " + f.getName(),
                 src.contains("119 个工具") || src.contains("119个工具"));
+        }
+    }
+
+    /** 重构收尾：规格声明已迁到各工具包，core 不再保留 Specs*。 */
+    @Test
+    public void specDeclarationsLiveWithTools() {
+        String[] stale = {"Specs.java", "SpecsAdb.java", "SpecsBle.java", "SpecsDev.java",
+            "SpecsExec.java", "SpecsFs.java", "SpecsUsb.java", "SpecsWeb.java"};
+        for (String name : stale) {
+            assertFalse("core 残留旧 Specs: " + name, new File(SRC, "core/" + name).exists());
+        }
+        String[] domain = {
+            "tools/adb/AdbSpecs.java", "tools/ble/BleSpecs.java", "tools/web/WebSpecs.java",
+            "tools/usb/UsbSpecs.java", "tools/fs/FsSpecs.java", "tools/net/NetSpecs.java",
+            "tools/exec/ExecSpecs.java", "tools/session/SessionSpecs.java",
+            "tools/job/JobSpecs.java", "tools/pkg/PkgSpecs.java",
+            "tools/dev/DevSpecs.java", "tools/dev/SysSpecs.java", "tools/notify/NotifySpecs.java"
+        };
+        for (String rel : domain) {
+            assertTrue("缺少域规格声明: " + rel, new File(SRC, rel).exists());
+        }
+    }
+
+    /** 重构收尾：管理器不再各自暴露隐式静态 .get() 单例。 */
+    @Test
+    public void noHiddenManagerSingletons() {
+        String[] bad = {
+            "BleManager.get()", "WebOverlayManager.get()", "AdbClient.get()",
+            "UsbSession.get()", "ShellSessions.get()", "DeviceState.get()",
+            "DeviceSetter.get()", "SystemStateReader.get()", "ToolStats.get()",
+            "TunnelEngine.get()"
+        };
+        for (File f : javaFiles(".")) {
+            String src = read(f);
+            for (String b : bad) {
+                assertFalse("残留隐藏单例 " + b + ": " + f.getName(), src.contains(b));
+            }
         }
     }
 }

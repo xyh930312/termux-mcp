@@ -1,31 +1,33 @@
 package com.termux.app.mcp;
-import com.termux.app.mcp.tools.dev.DeviceSetter;
-import com.termux.app.mcp.tools.dev.DeviceState;
-import com.termux.app.mcp.tools.dev.reader.SystemStateReader;
+import com.termux.app.mcp.tools.ToolDependencies;
 import org.junit.Test;
 
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 
 /**
- * 实例不变量测试：确认原静态工具类已改为实例持有（get() 返回稳定单例），
- * 而非每调用一次新建对象。这是"去静态方法风格"重构的核心保证。
- *
- * 注：只触碰 get() 拿引用，不调用任何 Android API，纯 JVM 可跑。
+ * 实例不变量测试：依赖容器按需构造能力实例并复用同一引用，
+ * 不再依赖各个管理器自己的静态 get() 单例。
  */
 public class InstanceInvariantsTest {
 
     @Test
-    public void singletonsAreStable() {
-        assertSame(DeviceSetter.get(), DeviceSetter.get());
-        assertSame(SystemStateReader.get(), SystemStateReader.get());
-        assertSame(DeviceState.get(), DeviceState.get());
+    public void dependenciesReuseSameInstances() {
+        ToolDependencies deps = new ToolDependencies();
+        assertSame(deps.device(), deps.device());
+        assertSame(deps.sessions(), deps.sessions());
+        assertSame(deps.adb(), deps.adb());
+        assertSame(deps.usb(), deps.usb());
+        assertSame(deps.stats(), deps.stats());
+        assertSame(deps.tunnel(), deps.tunnel());
     }
 
     @Test
-    public void singletonsAreNonNull() {
-        assertNotNull(DeviceSetter.get());
-        assertNotNull(SystemStateReader.get());
-        assertNotNull(DeviceState.get());
+    public void dependenciesAreNonNull() {
+        ToolDependencies deps = new ToolDependencies();
+        assertNotNull(deps.device());
+        assertNotNull(deps.sessions());
+        assertNotNull(deps.stats());
+        assertNotNull(deps.tunnel());
     }
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 可复现编译验证：用完整 Android API + androidx 依赖编译所有 mcp 源文件。
 set -e
-SRC="${1:-/workspace/termux-mcp-refactored}"
+SRC="${1:-$(cd "$(dirname "$0")" && pwd)}"
 AX="$(cat /tmp/androidx.cp)"
 rm -rf /tmp/javacheck/out && mkdir -p /tmp/javacheck/out
 find "$SRC/app/src/main/java/com/termux/app/mcp" -name '*.java' > /tmp/srcs.txt

@@ -197,13 +197,19 @@ public final class BleSecurity {
     @SuppressLint("MissingPermission")
     public String cancelBond(String addr) {
         mgr.ensure(null);
-        if (mgr.adapter== null) return "没有蓝牙适配器";
+        if (mgr.adapter == null) return "没有蓝牙适配器";
+        if (addr == null || addr.trim().isEmpty()) return "addr 不能为空";
+        if (!com.termux.app.mcp.tools.ble.BleUtil.validMac(addr)) return "设备地址无效: " + addr;
         try {
             BluetoothDevice d = mgr.adapter.getRemoteDevice(addr.trim().toUpperCase(Locale.ROOT));
             Object r = d.getClass().getMethod("cancelBondProcess").invoke(d);
-            return Boolean.TRUE.equals(r) ? "已取消配对流程" : "cancelBondProcess 返回 false";
+            return Boolean.TRUE.equals(r) ? "已取消配对流程" : "取消配对流程未执行（可能当前没有进行中的配对）";
+        } catch (NoSuchMethodException e) {
+            return "当前系统不支持取消配对流程（隐藏 API 不可用）";
+        } catch (IllegalArgumentException e) {
+            return "设备地址无效: " + addr;
         } catch (Throwable e) {
-            return "取消配对失败（隐藏 API）: " + e.getClass().getSimpleName();
+            return "取消配对失败: " + e.getClass().getSimpleName();
         }
     }
 

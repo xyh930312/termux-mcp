@@ -2,8 +2,6 @@ package com.termux.app.mcp.server;
 import com.termux.app.mcp.infra.BridgePrefs;
 import com.termux.app.mcp.infra.TokenStore;
 import com.termux.app.mcp.infra.log.BridgeLog;
-import com.termux.app.mcp.infra.tunnel.TunnelManager;
-import com.termux.app.mcp.tools.session.ShellSessions;
 import android.content.Context;
 import com.termux.shared.mcp.HttpMcpServer;
 
@@ -84,7 +82,7 @@ public final class TermuxMcpServer {
             return;
         }
 
-        TunnelManager.ensureStarted(context);
+        com.termux.app.TermuxApplication.mcpDependencies().tunnel().ensureStarted(context);
     }
 
     public static synchronized void stop(Context context) {
@@ -92,8 +90,8 @@ public final class TermuxMcpServer {
             server.stop();
             server = null;
         }
-        TunnelManager.stop();
-        ShellSessions.get().killAll();
+        com.termux.app.TermuxApplication.mcpDependencies().tunnel().stop();
+        com.termux.app.TermuxApplication.mcpDependencies().sessions().killAll();
         BridgeLog.i(BridgeLog.SERVER, "MCP 已停止");
         clearAlive(context);
     }
@@ -124,7 +122,7 @@ public final class TermuxMcpServer {
             server.stop();
             server = null;
         }
-        ShellSessions.get().killAll();
+        com.termux.app.TermuxApplication.mcpDependencies().sessions().killAll();
         clearAlive(context);
         start(context);
     }

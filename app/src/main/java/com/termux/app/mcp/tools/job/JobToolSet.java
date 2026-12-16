@@ -1,5 +1,5 @@
 package com.termux.app.mcp.tools.job;
-import com.termux.app.mcp.core.Specs;
+import com.termux.app.mcp.tools.job.JobSpecs;
 import com.termux.app.mcp.core.ToolContext;
 import com.termux.app.mcp.core.ToolRegistry;
 import com.termux.app.mcp.core.ToolSet;
@@ -13,9 +13,9 @@ public final class JobToolSet extends ToolSet {
     public JobToolSet(ToolContext ctx) { super(ctx); }
 
     public void register(ToolRegistry reg) {
-        reg.register(make(Specs.job_list, a -> JobManager.listJson()));
-        reg.register(make(Specs.job_log, this::jobLog));
-        reg.register(make(Specs.job_kill, this::jobKill));
+        reg.register(make(JobSpecs.job_list, a -> JobManager.listJson()));
+        reg.register(make(JobSpecs.job_log, this::jobLog));
+        reg.register(make(JobSpecs.job_kill, this::jobKill));
     }
 
     public String jobLog(Map<String, Object> args) throws McpToolSpec.McpError {

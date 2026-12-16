@@ -1,5 +1,4 @@
 package com.termux.app.mcp.tools.web.client;
-import com.termux.app.mcp.tools.ble.BleManager;
 import com.termux.app.mcp.tools.web.WebOverlayManager;
 import android.view.*;
 import android.webkit.WebView;
@@ -67,7 +66,7 @@ final class WebViewFactory {
         }
         try {
             // WebView 没有 Web Bluetooth，这里把自己的原生 BLE 暴露成 window.ble
-            owner.web.addJavascriptInterface(BleManager.get().bridge.new Js(), "ble");
+            if (owner.bleBridge != null) owner.web.addJavascriptInterface(owner.bleBridge.new Js(), "ble");
         } catch (Throwable ignored) {
         }
         owner.web.setWebViewClient(new WebViewClients.Client(owner, clients));

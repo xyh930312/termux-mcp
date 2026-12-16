@@ -1,5 +1,5 @@
 package com.termux.app.mcp.tools.dev;
-import com.termux.app.mcp.core.Specs;
+import com.termux.app.mcp.tools.dev.DevSpecs;
 import com.termux.app.mcp.core.ToolContext;
 import com.termux.app.mcp.core.ToolRegistry;
 import com.termux.app.mcp.core.ToolSet;
@@ -14,40 +14,45 @@ import com.termux.shared.mcp.Json;
  */
 public final class DevToolSet extends ToolSet {
 
-    public DevToolSet(ToolContext ctx) { super(ctx); }
+    private final com.termux.app.mcp.tools.ToolDependencies deps;
+
+    public DevToolSet(ToolContext ctx, com.termux.app.mcp.tools.ToolDependencies deps) {
+        super(ctx);
+        this.deps = deps;
+    }
 
     public void register(ToolRegistry reg) {
-        reg.register(make(Specs.dev_state, a -> Json.obj("result",
-            DeviceState.get().state(ctx.context, Json.str(a, "action", "all")))));
+        reg.register(make(DevSpecs.dev_state, a -> Json.obj("result",
+            deps.device().state(ctx.context, Json.str(a, "action", "all")))));
 
-        reg.register(make(Specs.dev_set, a -> Json.obj("result",
-            DeviceState.get().set(ctx.context, Json.str(a, "action", ""),
+        reg.register(make(DevSpecs.dev_set, a -> Json.obj("result",
+            deps.device().set(ctx.context, Json.str(a, "action", ""),
                 (int) Json.num(a, "value", 50), (int) Json.num(a, "ms", 0),
                 Json.str(a, "stream", ""), Json.str(a, "key", ""),
                 (int) Json.num(a, "key_value", 0)))));
 
-        reg.register(make(Specs.sensor, a -> {
+        reg.register(make(DevSpecs.sensor, a -> {
             String act = Json.str(a, "action", "list");
             if ("read".equals(act)) {
-                return Json.obj("result", DeviceState.get().sensorRead(ctx.context,
+                return Json.obj("result", deps.device().sensorRead(ctx.context,
                     Json.str(a, "name", ""), (int) Json.num(a, "type", 0),
                     (int) Json.num(a, "ms", 1000)));
             }
-            return Json.obj("result", DeviceState.get().sensorList(ctx.context));
+            return Json.obj("result", deps.device().sensorList(ctx.context));
         }));
 
-        reg.register(make(Specs.clip, a -> Json.obj("result",
-            DeviceState.get().clip(ctx.context, Json.str(a, "action", "get"), Json.str(a, "text", "")))));
+        reg.register(make(DevSpecs.clip, a -> Json.obj("result",
+            deps.device().clip(ctx.context, Json.str(a, "action", "get"), Json.str(a, "text", "")))));
 
-        reg.register(make(Specs.location, a -> {
+        reg.register(make(DevSpecs.location, a -> {
             String act = Json.str(a, "action", "last");
             boolean sat = "gnss".equals(act) || "sat".equals(act) || "satellites".equals(act);
-            return Json.obj("result", DeviceState.get().location(ctx.context, act,
+            return Json.obj("result", deps.device().location(ctx.context, act,
                 Json.str(a, "provider", ""), (int) Json.num(a, "ms", sat ? 3000 : 12000)));
         }));
 
-        reg.register(make(Specs.app_fg, a -> Json.obj("result",
-            DeviceState.get().foreground(ctx.context))));
+        reg.register(make(DevSpecs.app_fg, a -> Json.obj("result",
+            deps.device().foreground(ctx.context))));
     }
 
 }

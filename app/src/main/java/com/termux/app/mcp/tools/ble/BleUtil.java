@@ -7,8 +7,17 @@ import java.util.Locale;
 import java.util.UUID;
 
 /** BLE UUID、十六进制与属性格式化工具。 */
-final class BleUtil {
+public final class BleUtil {
     private BleUtil() {}
+
+    /** 蓝牙 MAC 必须是 xx:xx:xx:xx:xx:xx 且不能是全零/全 FF 占位地址。 */
+    public static boolean validMac(String addr) {
+        if (addr == null) return false;
+        String s = addr.trim();
+        if (!s.matches("(?i)([0-9a-f]{2}:){5}[0-9a-f]{2}")) return false;
+        String flat = s.replace(":", "").toLowerCase(Locale.ROOT);
+        return !flat.equals("000000000000") && !flat.equals("ffffffffffff");
+    }
 
     static String props(int p) {
         StringBuilder sb = new StringBuilder();

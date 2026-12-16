@@ -5,8 +5,6 @@ import java.util.Locale;
 
 /** 系统状态读取门面：电量/温度、CPU/内存、屏幕/网络/存储/音频分别由子读取器负责。 */
 public final class SystemStateReader {
-    private static final SystemStateReader INSTANCE = new SystemStateReader();
-    public static SystemStateReader get() { return INSTANCE; }
     private final BatteryThermalReader batteryThermal = new BatteryThermalReader();
     private final CpuMemReader cpuMem = new CpuMemReader();
     private final DevicePanelReader panel = new DevicePanelReader();

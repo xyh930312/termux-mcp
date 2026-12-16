@@ -1,11 +1,12 @@
 package com.termux.app.mcp.server;
 import com.termux.app.mcp.core.Tool;
+import com.termux.app.mcp.core.ToolStats;
 import com.termux.app.mcp.core.ToolRegistry;
 import com.termux.app.mcp.infra.BridgePrefs;
 import com.termux.app.mcp.infra.TermuxEnv;
 import com.termux.app.mcp.infra.log.BridgeLog;
 import com.termux.app.mcp.tools.AllTools;
-import com.termux.app.mcp.tools.ble.BleManager;
+import com.termux.app.mcp.tools.ToolDependencies;
 import com.termux.shared.mcp.Json;
 import com.termux.shared.mcp.McpToolSpec;
 
@@ -27,7 +28,7 @@ public final class TermuxToolHost implements McpToolSpec.Host {
     private final Context context;
 
     /** 统计数据由 ToolStats 实例持有；此处保留静态门面兼容 UI / server 层。 */
-    private static ToolStats stats() { return ToolStats.get(); }
+    private static ToolStats stats() { return com.termux.app.TermuxApplication.mcpDependencies().stats(); }
 
     public static int callsOf(String name) { return stats().callsOf(name); }
     public static int errorsOf(String name) { return stats().errorsOf(name); }
@@ -43,8 +44,9 @@ public final class TermuxToolHost implements McpToolSpec.Host {
     public TermuxToolHost(Context context, long defaultTimeoutMs, long maxTimeoutMs,
                           boolean allowDangerous, List<String> roots) {
         this.context = context;
-        BleManager.get().init(context);
-        this.registry = AllTools.build(context, defaultTimeoutMs, maxTimeoutMs, allowDangerous, roots);
+        ToolDependencies deps = com.termux.app.TermuxApplication.mcpDependencies();
+        if (context != null) deps.ble().init(context);
+        this.registry = AllTools.build(context, defaultTimeoutMs, maxTimeoutMs, allowDangerous, roots, deps);
     }
 
     private final ToolRegistry registry;

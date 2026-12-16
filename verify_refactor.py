@@ -2,7 +2,7 @@
 """重构静态校验：包/目录一致、import 完整、无旧包名残留、跨包成员可见性。"""
 import os, re, sys
 
-ROOT = sys.argv[1] if len(sys.argv) > 1 else '/workspace/termux-mcp-refactored'
+ROOT = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__))
 MCP = os.path.join(ROOT, 'app/src/main/java/com/termux/app/mcp')
 
 errors, warnings = [], []

@@ -2,7 +2,7 @@ package com.termux.app.mcp.ui.settings;
 import com.termux.app.mcp.infra.BridgePrefs;
 import com.termux.app.mcp.infra.log.BridgeLog;
 import com.termux.app.mcp.server.TermuxToolHost;
-import com.termux.app.mcp.server.ToolStats;
+import com.termux.app.mcp.core.ToolStats;
 import com.termux.app.mcp.infra.ui.BridgeUi;
 import com.termux.app.mcp.ui.overlay.IconView;
 import android.view.View;
@@ -84,7 +84,7 @@ void applyTab(int index) {
             allTools = new TermuxToolHost(null, 60_000L, 600_000L,
                 BridgePrefs.allowDangerous(this),
                 TermuxToolHost.defaultRoots()).listTools();
-            ToolStats.get().lastCount = allTools.size();
+            com.termux.app.TermuxApplication.mcpDependencies().stats().lastCount = allTools.size();
             renderTools();
         }
         if (index == TAB_LOGS) logScreen.rebuildLogsPage();

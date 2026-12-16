@@ -279,7 +279,7 @@ public final class WebOverlayManager {
     public View fullscreenView;
     public android.webkit.WebChromeClient.CustomViewCallback fullscreenCallback;
 
-    private WebOverlayManager() {
+    public WebOverlayManager() {
         WINS.put(cur.id, cur);
     }
 
@@ -335,10 +335,8 @@ public final class WebOverlayManager {
     public void note(String s) { clients.note(s); }
     public void mountWeb(int radiusPx, int barH) { clients.mountWeb(radiusPx, barH); }
 
-    private static final WebOverlayManager INSTANCE = new WebOverlayManager();
-
-    /** 进程级单例访问器：悬浮窗是全局唯一资源。 */
-    public static WebOverlayManager get() { return INSTANCE; }
+    /** 供 WebView 注入 window.ble 时使用；由依赖容器装配。 */
+    public com.termux.app.mcp.tools.ble.bridge.BleBridge bleBridge;
 
     public boolean granted(Context c) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) return Settings.canDrawOverlays(c);

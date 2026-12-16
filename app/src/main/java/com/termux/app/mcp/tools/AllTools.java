@@ -31,21 +31,28 @@ public final class AllTools {
     public static ToolRegistry build(Context context,
                                      long defaultTimeoutMs, long maxTimeoutMs,
                                      boolean allowDangerous, List<String> roots) {
+        return build(context, defaultTimeoutMs, maxTimeoutMs, allowDangerous, roots, new ToolDependencies());
+    }
+
+    public static ToolRegistry build(Context context,
+                                     long defaultTimeoutMs, long maxTimeoutMs,
+                                     boolean allowDangerous, List<String> roots,
+                                     ToolDependencies deps) {
         ToolContext ctx = new ToolContext(context, defaultTimeoutMs, maxTimeoutMs,
                                           allowDangerous, roots);
         ToolRegistry reg = new ToolRegistry();
         new FsToolSet(ctx).register(reg);
-        new UsbToolSet(ctx).register(reg);
-        new AdbToolSet(ctx).register(reg);
-        new WebToolSet(ctx).register(reg);
-        new BleToolSet(ctx).register(reg);
-        new SessionToolSet(ctx).register(reg);
-        new ExecToolSet(ctx).register(reg);
+        new UsbToolSet(ctx, deps).register(reg);
+        new AdbToolSet(ctx, deps).register(reg);
+        new WebToolSet(ctx, deps).register(reg);
+        new BleToolSet(ctx, deps).register(reg);
+        new SessionToolSet(ctx, deps).register(reg);
+        new ExecToolSet(ctx, deps).register(reg);
         new JobToolSet(ctx).register(reg);
-        new PkgToolSet(ctx).register(reg);
-        new NetToolSet(ctx).register(reg);
-        new SysToolSet(ctx).register(reg);
-        new DevToolSet(ctx).register(reg);
+        new PkgToolSet(ctx, deps).register(reg);
+        new NetToolSet(ctx, deps).register(reg);
+        new SysToolSet(ctx, deps).register(reg);
+        new DevToolSet(ctx, deps).register(reg);
         new NotifyToolSet(ctx).register(reg);
         return reg;
     }

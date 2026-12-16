@@ -1,10 +1,10 @@
-package com.termux.app.mcp.core;
+package com.termux.app.mcp.tools.adb;
 import com.termux.shared.mcp.Json;
 import com.termux.shared.mcp.McpToolSpec;
 
-/** 工具声明分组：SpecsAdb。 */
-public final class SpecsAdb {
-    private SpecsAdb() {}
+/** 工具声明：AdbSpecs。 */
+public final class AdbSpecs {
+    private AdbSpecs() {}
 
     public static final McpToolSpec adb_connect = new McpToolSpec("adb_connect",
             "把另一台开了 USB 调试的安卓设备接管成 ADB 从机（手机当 USB Host）。自动找 class=255/sub=66 的 ADB 接口、"

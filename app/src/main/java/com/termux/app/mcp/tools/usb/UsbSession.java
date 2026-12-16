@@ -6,15 +6,12 @@ import java.util.List;
 
 /** USB 主机桥门面：设备枚举、热插拔、传输与工具声明分别委托子模块。 */
 public final class UsbSession {
-    private static final UsbSession INSTANCE = new UsbSession();
-    public static UsbSession get() { return INSTANCE; }
-
     private final UsbHotplug hotplug = new UsbHotplug();
     private final UsbTransfer transfer = new UsbTransfer(hotplug);
     private Context app;
     private UsbManager um;
 
-    private UsbSession() {}
+    public UsbSession() {}
 
     private synchronized void ensure(Context c) {
         if (c != null && app == null) app = c.getApplicationContext();

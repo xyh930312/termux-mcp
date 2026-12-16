@@ -1,6 +1,6 @@
 package com.termux.app.mcp.tools.pkg;
 import com.termux.app.mcp.tools.session.ShellResult;
-import com.termux.app.mcp.core.Specs;
+import com.termux.app.mcp.tools.pkg.PkgSpecs;
 import com.termux.app.mcp.core.ToolContext;
 import com.termux.app.mcp.core.ToolRegistry;
 import com.termux.app.mcp.core.ToolSet;
@@ -13,13 +13,18 @@ import java.util.*;
 
 /** PkgToolSet：由 gen_all_tools.py 从 TermuxToolHost 逐字提取生成。 */
 public final class PkgToolSet extends ToolSet {
-    public PkgToolSet(ToolContext ctx) { super(ctx); }
+    private final com.termux.app.mcp.tools.ToolDependencies deps;
+
+    public PkgToolSet(ToolContext ctx, com.termux.app.mcp.tools.ToolDependencies deps) {
+        super(ctx);
+        this.deps = deps;
+    }
 
     public void register(ToolRegistry reg) {
-        reg.register(make(Specs.pkg_search, this::pkgSearch));
-        reg.register(make(Specs.pkg_install, this::pkgInstall));
-        reg.register(make(Specs.pkg_remove, this::pkgRemove));
-        reg.register(make(Specs.pkg_upgrade, this::pkgUpgrade));
+        reg.register(make(PkgSpecs.pkg_search, this::pkgSearch));
+        reg.register(make(PkgSpecs.pkg_install, this::pkgInstall));
+        reg.register(make(PkgSpecs.pkg_remove, this::pkgRemove));
+        reg.register(make(PkgSpecs.pkg_upgrade, this::pkgUpgrade));
     }
 
     public String pkgSearch(Map<String, Object> args) throws McpToolSpec.McpError {
@@ -27,7 +32,7 @@ public final class PkgToolSet extends ToolSet {
         if (q.isEmpty()) throw new McpToolSpec.McpError(-32602, "query 不能为空");
         long timeout = ctx.clampTimeout(Json.num(args, "timeout_ms", 45000));
         try {
-            ShellResult r = ShellSessions.get().exec("pkg search -- " + ctx.shellArg(q) + " 2>&1", timeout);
+            ShellResult r = deps.sessions().exec("pkg search -- " + ctx.shellArg(q) + " 2>&1", timeout);
             BridgeLog.detail("query=" + q + " · exit=" + r.exitCode);
             // pkg 会先刷镜像、打 apt 警告，只留 "包名/源 版本 架构" 这种行
             StringBuilder out = new StringBuilder();

@@ -1,5 +1,5 @@
 package com.termux.app.mcp.tools.web;
-import com.termux.app.mcp.core.Specs;
+import com.termux.app.mcp.tools.web.WebSpecs;
 import com.termux.app.mcp.core.Tool;
 import com.termux.app.mcp.core.ToolContext;
 import com.termux.app.mcp.core.ToolRegistry;
@@ -17,11 +17,18 @@ import java.util.Map;
  */
 public final class WebToolSet extends ToolSet {
 
-    public WebToolSet(ToolContext ctx) { super(ctx); }
+    private final com.termux.app.mcp.tools.ToolDependencies deps;
+
+    public WebToolSet(ToolContext ctx, com.termux.app.mcp.tools.ToolDependencies deps) {
+        super(ctx);
+        this.deps = deps;
+    }
+
+    private WebOverlayManager web() { return deps.web(); }
 
     public void register(ToolRegistry reg) {
-        reg.register(make(Specs.web_show, a -> Json.obj("result", ctx.context == null ? "无 Context"
-                : WebOverlayManager.get().show(ctx.context, Json.str(a, "url", ""),
+        reg.register(make(WebSpecs.web_show, a -> Json.obj("result", ctx.context == null ? "无 Context"
+                : web().show(ctx.context, Json.str(a, "url", ""),
                     (int) Json.num(a, "w", 320), (int) Json.num(a, "h", 180),
                     (int) Json.num(a, "x", -1), (int) Json.num(a, "y", -1),
                     Json.num(a, "bar", 1) != 0,
@@ -32,56 +39,56 @@ public final class WebToolSet extends ToolSet {
                     Json.num(a, "focus", 1) != 0,
                     accentArg(a),
                     "px".equalsIgnoreCase(Json.str(a, "xy_unit", "dp"))),
-                "showing", WebOverlayManager.get().isShowing(), "minimized", WebOverlayManager.get().isMinimized())));
-        reg.register(make(Specs.web_size, a -> Json.obj("result",
-                WebOverlayManager.get().setSize((int) Json.num(a, "w", 320), (int) Json.num(a, "h", 180)),
-                "showing", WebOverlayManager.get().isShowing())));
-        reg.register(make(Specs.web_resize_test, a -> Json.obj("result",
-                WebOverlayManager.get().resizeTest(Json.str(a, "id", ""), (int) Json.num(a, "dx", -200)),
-                "showing", WebOverlayManager.get().isShowing())));
-        reg.register(make(Specs.web_min, a -> Json.obj("result", Json.num(a, "on", 1) != 0
-                    ? WebOverlayManager.get().minimize() : WebOverlayManager.get().restore(),
-                "showing", WebOverlayManager.get().isShowing(), "minimized", WebOverlayManager.get().isMinimized())));
-        reg.register(make(Specs.web_hide, a -> Json.obj("result", WebOverlayManager.get().hide(),
-                "showing", WebOverlayManager.get().isShowing())));
-        reg.register(make(Specs.web_focus, a -> Json.obj("result", Json.num(a, "on", 1) != 0
-                    ? WebOverlayManager.get().focus() : WebOverlayManager.get().blur(),
-                "showing", WebOverlayManager.get().isShowing())));
-        reg.register(make(Specs.web_nav, a -> Json.obj("result", WebOverlayManager.get().nav(Json.str(a, "url", "")),
-                "showing", WebOverlayManager.get().isShowing())));
-        reg.register(make(Specs.web_back, a -> Json.obj("result", WebOverlayManager.get().back(),
-                "showing", WebOverlayManager.get().isShowing())));
-        reg.register(make(Specs.web_forward, a -> Json.obj("result", WebOverlayManager.get().forward(),
-                "showing", WebOverlayManager.get().isShowing())));
-        reg.register(make(Specs.web_reload, a -> Json.obj("result", WebOverlayManager.get().reload(),
-                "showing", WebOverlayManager.get().isShowing())));
-        reg.register(make(Specs.web_info, a -> Json.obj("result",
-                WebOverlayManager.get().info() + "\n\n【全部窗口】\n" + WebOverlayManager.get().listWins(),
-                "showing", WebOverlayManager.get().isShowing())));
-        reg.register(make(Specs.web_ua, a -> Json.obj("result",
-                WebOverlayManager.get().setUa(Json.str(a, "ua", "default")),
-                "showing", WebOverlayManager.get().isShowing())));
-        reg.register(make(Specs.web_console, a -> Json.obj("result",
-                WebOverlayManager.get().console(Json.bool(a, "clear", false)),
-                "showing", WebOverlayManager.get().isShowing())));
-        reg.register(make(Specs.web_downloads, a -> Json.obj("result", WebOverlayManager.get().downloads(),
-                "showing", WebOverlayManager.get().isShowing())));
-        reg.register(make(Specs.web_grant, a -> Json.obj("result", WebOverlayManager.get().grant(ctx.context, permList(Json.str(a, "values", ""))),
-                "showing", WebOverlayManager.get().isShowing())));
-        reg.register(make(Specs.web_do, WebToolSet::webDo));
-        reg.register(make(Specs.web_watch, a -> Json.obj("result",
-                WebOverlayManager.get().watch(Json.str(a, "action", ""),
+                "showing", web().isShowing(), "minimized", web().isMinimized())));
+        reg.register(make(WebSpecs.web_size, a -> Json.obj("result",
+                web().setSize((int) Json.num(a, "w", 320), (int) Json.num(a, "h", 180)),
+                "showing", web().isShowing())));
+        reg.register(make(WebSpecs.web_resize_test, a -> Json.obj("result",
+                web().resizeTest(Json.str(a, "id", ""), (int) Json.num(a, "dx", -200)),
+                "showing", web().isShowing())));
+        reg.register(make(WebSpecs.web_min, a -> Json.obj("result", Json.num(a, "on", 1) != 0
+                    ? web().minimize() : web().restore(),
+                "showing", web().isShowing(), "minimized", web().isMinimized())));
+        reg.register(make(WebSpecs.web_hide, a -> Json.obj("result", web().hide(),
+                "showing", web().isShowing())));
+        reg.register(make(WebSpecs.web_focus, a -> Json.obj("result", Json.num(a, "on", 1) != 0
+                    ? web().focus() : web().blur(),
+                "showing", web().isShowing())));
+        reg.register(make(WebSpecs.web_nav, a -> Json.obj("result", web().nav(Json.str(a, "url", "")),
+                "showing", web().isShowing())));
+        reg.register(make(WebSpecs.web_back, a -> Json.obj("result", web().back(),
+                "showing", web().isShowing())));
+        reg.register(make(WebSpecs.web_forward, a -> Json.obj("result", web().forward(),
+                "showing", web().isShowing())));
+        reg.register(make(WebSpecs.web_reload, a -> Json.obj("result", web().reload(),
+                "showing", web().isShowing())));
+        reg.register(make(WebSpecs.web_info, a -> Json.obj("result",
+                web().info() + "\n\n【全部窗口】\n" + web().listWins(),
+                "showing", web().isShowing())));
+        reg.register(make(WebSpecs.web_ua, a -> Json.obj("result",
+                web().setUa(Json.str(a, "ua", "default")),
+                "showing", web().isShowing())));
+        reg.register(make(WebSpecs.web_console, a -> Json.obj("result",
+                web().console(Json.bool(a, "clear", false)),
+                "showing", web().isShowing())));
+        reg.register(make(WebSpecs.web_downloads, a -> Json.obj("result", web().downloads(),
+                "showing", web().isShowing())));
+        reg.register(make(WebSpecs.web_grant, a -> Json.obj("result", web().grant(ctx.context, permList(Json.str(a, "values", ""))),
+                "showing", web().isShowing())));
+        reg.register(make(WebSpecs.web_do, a -> webDo(a)));
+        reg.register(make(WebSpecs.web_watch, a -> Json.obj("result",
+                web().watch(Json.str(a, "action", ""),
                     Json.str(a, "selector", ""),
                     (int) Json.num(a, "max", 50),
                     Json.str(a, "key", ""),
                     (int) Json.num(a, "seconds", 20),
                     Json.str(a, "id", "")),
-                "showing", WebOverlayManager.get().isShowing())));
-        reg.register(make(Specs.web_js, a -> Json.obj("result", WebOverlayManager.get().js(Json.str(a, "js", "")),
-                "showing", WebOverlayManager.get().isShowing())));
+                "showing", web().isShowing())));
+        reg.register(make(WebSpecs.web_js, a -> Json.obj("result", web().js(Json.str(a, "js", "")),
+                "showing", web().isShowing())));
     }
 
-    private static int accentArg(Map<String, Object> args) {
+    private int accentArg(Map<String, Object> args) {
             Object v = args == null ? null : args.get("accent");
             if (v == null) return 0;
             if (v instanceof Number) {
@@ -96,9 +103,9 @@ public final class WebToolSet extends ToolSet {
                 } catch (Throwable ignored) {
                 }
             }
-            return WebOverlayManager.get().parseColor(s);
+            return web().parseColor(s);
         }
-    private static String[] permList(String values) {
+    private String[] permList(String values) {
             if (values == null || values.trim().isEmpty()) return new String[0];
             java.util.List<String> out = new java.util.ArrayList<>();
             for (String raw : values.split("[,，\\s]+")) {
@@ -116,23 +123,23 @@ public final class WebToolSet extends ToolSet {
         }
 
     /** action 分发：六个网页动作合成一个工具，避免清单里再长六条。 */
-    static String webDo(Map<String, Object> a) throws McpToolSpec.McpError {
+    private String webDo(Map<String, Object> a) throws McpToolSpec.McpError {
         String act = Json.str(a, "action", "");
         switch (act) {
             case "shot":
-                return WebOverlayManager.get().shot(Json.str(a, "format", "png"), (int) Json.num(a, "quality", 85));
+                return web().shot(Json.str(a, "format", "png"), (int) Json.num(a, "quality", 85));
             case "click":
-                return WebOverlayManager.get().click(requireSel(a));
+                return web().click(requireSel(a));
             case "type":
-                return WebOverlayManager.get().type(requireSel(a), Json.str(a, "text", ""), Json.bool(a, "submit", false));
+                return web().type(requireSel(a), Json.str(a, "text", ""), Json.bool(a, "submit", false));
             case "read":
-                return WebOverlayManager.get().read(requireSel(a), Json.str(a, "attr", ""), (int) Json.num(a, "max", 4000));
+                return web().read(requireSel(a), Json.str(a, "attr", ""), (int) Json.num(a, "max", 4000));
             case "dark":
-                return Json.obj("result", WebOverlayManager.get().setDark(Json.bool(a, "on", true)),
-                    "showing", WebOverlayManager.get().isShowing());
+                return Json.obj("result", web().setDark(Json.bool(a, "on", true)),
+                    "showing", web().isShowing());
             case "opacity":
-                return Json.obj("result", WebOverlayManager.get().setOpacity((float) Json.dbl(a, "alpha", 1)),
-                    "showing", WebOverlayManager.get().isShowing());
+                return Json.obj("result", web().setOpacity((float) Json.dbl(a, "alpha", 1)),
+                    "showing", web().isShowing());
             default:
                 throw new McpToolSpec.McpError(-32602, "未知 action: " + act
                     + "（可选 shot / click / type / read / dark / opacity）");
@@ -152,12 +159,12 @@ public final class WebToolSet extends ToolSet {
             public McpToolSpec spec() { return s; }
             public String call(Map<String,Object> a) throws McpToolSpec.McpError {
                 // 多窗口：select → call → checkpoint 必须原子，避免多条 MCP 连接交叉切换窗口状态
-                synchronized (WebOverlayManager.get()) {
-                    WebOverlayManager.get().select(Json.str(a, "id", ""));
+                synchronized (web()) {
+                    web().select(Json.str(a, "id", ""));
                     try {
                         return call.run(a);
                     } finally {
-                        WebOverlayManager.get().checkpoint();
+                        web().checkpoint();
                     }
                 }
             }

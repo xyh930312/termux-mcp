@@ -1,21 +1,22 @@
 # termux-mcp
 
-基于 Termux 的 Android 端 MCP（Model Context Protocol）服务，跑在 App 进程里，用 HTTP + JSON-RPC 暴露 **119 个工具**，覆盖蓝牙、BLE、WebView 悬浮窗、ADB、USB、文件系统与 shell。
+基于 Termux 的 Android 端 MCP（Model Context Protocol）服务，跑在 App 进程里，用 HTTP + JSON-RPC 暴露 **106 个工具**，覆盖蓝牙、BLE、WebView 悬浮窗、ADB、USB、文件系统、Shell 与设备能力。
 
 ## 结构
 
 ```
 app/src/main/java/com/termux/app/mcp/
-├── TermuxMcpServer.java     门面：token、端口、启停、隧道
-├── TermuxToolHost.java      分发：注册表优先，未迁移的工具走 switch
-├── AllTools.java            装配：把各 ToolSet 注册进 ToolRegistry
-├── ToolRegistry.java        名字 → 实现 的映射
-├── Tool.java                工具单元接口（spec + call + group）
-├── ToolContext.java         横切能力（超时、高危拦截、会话/文件校验）
-├── Specs.java               全部工具的声明（名字 / 描述 / JSON Schema）
-├── FsTools / SessionTools / ExecTools / JobTools / PkgTools / NetTools / SysTools
-├── McpBle / McpWeb / McpAdb / McpUsb   尚未迁移的工具组
-└── McpShell / McpJobs / McpTunnel / BridgeLog ...
+├── core/       工具接口、注册表、上下文、安全守卫、ToolStats、各域 Specs*
+├── infra/      日志与崩溃、配置、Token、隧道引擎、UI 基础组件
+├── server/     进程门面 TermuxMcpServer、工具宿主 TermuxToolHost
+├── tools/      AllTools、ToolDependencies 及 13 个 ToolSet
+│   ├── adb/ usb/ fs/ net/ session/ job/ exec/ pkg/
+│   ├── ble/    BleManager + scan/gatt/ctrl/bridge 子包
+│   ├── web/    WebOverlayManager + render/page/client 子包 + BridgeActivity
+│   ├── dev/    DeviceState/DeviceSetter/SysToolSet + reader 子包
+│   └── notify/
+└── ui/         settings/ overlay/ service/ 及入口 Activity
+
 termux-shared/src/main/java/com/termux/shared/mcp/
 ├── HttpMcpServer.java       协议层：socket、Bearer 鉴权、RPC 分发
 ├── McpToolSpec.java         工具描述 + Host 接口
@@ -24,19 +25,18 @@ termux-shared/src/main/java/com/termux/shared/mcp/
 
 ## 工具分组
 
-| 前缀 | 数量 | 用途 |
-|---|---|---|
-| `ble_` | 26 | BLE 扫描 / 连接 / 读写 / 通知 / MTU / 多设备 |
-| `bt_` | 24 | 蓝牙开关、广播、配对、HID、SPP |
-| `web_` | 15 | WebView 悬浮窗：显示、尺寸、导航、注入 JS、下载 |
-| `adb_` | 10 | adb 连接、shell、install、push/pull、截屏 |
-| `fs_` | 9 | 文件读写、列目录、删除、移动、查找 |
-| `usb_` | 9 | USB 枚举、权限、批量/中断传输 |
-| `session_` | 6 | 常驻 shell 会话 |
-| `pkg_` | 4 | 应用安装 / 卸载 / 查询 |
-| `gatt_` | 4 | GATT 服务与特征 |
-| `job_` | 3 | 后台任务 |
-| 其他 | 9 | `termux_exec` `job_list` `net_probe` `port_check` `http_download` `archive` `logcat` `sys_info` `open_settings` |
+全部 106 个工具由 `AllTools.build()` 装配进 `ToolRegistry`，`TermuxToolHost` 只负责停用过滤、查表和统计分发：
+
+| 前缀/域 | 说明 |
+|---|---|
+| `fs_` | 文件读写、列目录、删除、移动、查找、压缩 |
+| `ble_` / `bt_` / `gatt_` | BLE 扫描/连接/GATT、经典蓝牙、广播、配对、SPP、GATT 服务端 |
+| `web_` | WebView 悬浮窗：显示、尺寸、导航、注入 JS、下载、多窗口 |
+| `adb_` | ADB over USB：连接、shell、install、push/pull、截屏 |
+| `usb_` | USB 枚举、权限、控制/批量/中断传输 |
+| `session_` / `job_` / `termux_exec` / `exec_bg` | 常驻 shell、后台任务与一次性命令 |
+| `pkg_` | 应用安装 / 卸载 / 查询 / 升级 |
+| 其他 | `net_probe` `port_check` `archive` `http_download` `logcat` `open_settings` `sys_info` `dev_state` `dev_set` `sensor` `clip` `location` `app_fg` `notify` `media` |
 
 ## 协议
 
@@ -50,14 +50,13 @@ termux-shared/src/main/java/com/termux/shared/mcp/
 需要 JDK 17 + Android SDK。
 
 ```bash
-# bootstrap 归档不进 git（30MB × 4），从 Release 下载
 mkdir -p app/src/main/cpp
 for abi in aarch64 arm i686 x86_64; do
   curl -fL -o app/src/main/cpp/bootstrap-$abi.zip \
     https://github.com/xyh930312/termux-mcp/releases/download/bootstrap-v1/bootstrap-$abi.zip
 done
 
-./gradlew :app:assembleRelease
+./gradlew :app:assembleRelease -PfullAbis
 # 产物：app/build/outputs/apk/release/*.apk
 ```
 
@@ -65,7 +64,15 @@ done
 
 ## CI
 
-`.github/workflows/build.yml`：push 到 `main` 或手动触发，自动拉 bootstrap、编译、验签、上传 APK artifact（保留 14 天）。
+`.github/workflows/build.yml`：push 到 `main` 或 tag `v*` 时自动拉 bootstrap、编译、验签、上传 artifact；tag 触发会创建 GitHub Release。
+
+## 校验
+
+```bash
+python3 verify_refactor.py
+python3 check_manifest.py
+./gradlew :app:testDebugUnitTest :termux-shared:testDebugUnitTest
+```
 
 ## 许可
 

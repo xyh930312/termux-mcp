@@ -1,4 +1,4 @@
-package com.termux.app.mcp.server;
+package com.termux.app.mcp.core;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -9,12 +9,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * 工具调用统计：每次运行的调用次数、失败次数、累计耗时、工具清单数。
  *
  * <p>由 {@link TermuxToolHost} 持有一个实例，统计数据是实例状态而非裸的全局静态变量。
- * 进程级共享通过 {@link #get()} 单例访问器提供（兼容 UI / server 门面层的读取）。</p>
+ * 实例由应用级依赖容器持有，工具宿主与界面共享同一份。</p>
  */
 public final class ToolStats {
-
-    private static final ToolStats INSTANCE = new ToolStats();
-    public static ToolStats get() { return INSTANCE; }
 
     /** 最近一次 listTools() 的数量。 */
     public volatile int lastCount = 0;

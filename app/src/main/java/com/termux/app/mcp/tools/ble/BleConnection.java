@@ -23,6 +23,7 @@ final class BleConnection {
         if (m.adapter == null) return "没有 BLE 适配器";
         if (!m.hasPerms()) return "缺权限：" + m.grantedState() + "；先 ble_grant";
         if (addr == null || addr.trim().isEmpty()) return "addr 不能为空";
+        if (!BleUtil.validMac(addr)) return "设备地址无效（需要 xx:xx:xx:xx:xx:xx 且不是全 0/全 F）: " + addr;
         m.disconnect();
         // 边扫边连在多数手机上直接 status=62，先把扫描停掉再连
         if (m.scanning) {

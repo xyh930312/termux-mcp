@@ -56,7 +56,7 @@ public class BridgeActivity extends Activity {
                 finish();
             }
         } catch (Throwable t) {
-            WebOverlayManager.get().note("error: 桥接页启动失败 " + t);
+            com.termux.app.TermuxApplication.mcpDependencies().web().note("error: 桥接页启动失败 " + t);
             failFile();
             finish();
         }
@@ -95,14 +95,14 @@ public class BridgeActivity extends Activity {
         doc.setType(pick.getType() == null ? "*/*" : pick.getType());
         if (pick.getExtras() != null) doc.putExtras(pick.getExtras());
         doc.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        WebOverlayManager.get().note("info: 打开选择器 type=" + doc.getType() + " multiple=" + multiple);
+        com.termux.app.TermuxApplication.mcpDependencies().web().note("info: 打开选择器 type=" + doc.getType() + " multiple=" + multiple);
         try {
             startActivityForResult(doc, REQ_FILE);
         } catch (Throwable t1) {
             try {
                 startActivityForResult(Intent.createChooser(pick, "选择文件"), REQ_FILE);
             } catch (Throwable t2) {
-                WebOverlayManager.get().note("error: 选择器拉不起来 " + t2);
+                com.termux.app.TermuxApplication.mcpDependencies().web().note("error: 选择器拉不起来 " + t2);
                 failFile();
                 finish();
             }
@@ -139,7 +139,7 @@ public class BridgeActivity extends Activity {
                     out = new Uri[]{data.getData()};
                 }
             }
-            WebOverlayManager.get().note("info: 选择器返回 " + (out == null ? "空" : out.length + " 项")
+            com.termux.app.TermuxApplication.mcpDependencies().web().note("info: 选择器返回 " + (out == null ? "空" : out.length + " 项")
                 + (out != null && out.length > 0 ? " → " + out[0] : ""));
             if (cb != null) cb.onReceiveValue(out);
             finish();
@@ -157,7 +157,7 @@ public class BridgeActivity extends Activity {
                     .append('=').append(grants[i] == PackageManager.PERMISSION_GRANTED ? "granted" : "denied");
             }
             lastPermissionResult = sb.toString();
-            WebOverlayManager.get().note("info: 权限申请 " + lastPermissionResult);
+            com.termux.app.TermuxApplication.mcpDependencies().web().note("info: 权限申请 " + lastPermissionResult);
             finish();
         }
     }

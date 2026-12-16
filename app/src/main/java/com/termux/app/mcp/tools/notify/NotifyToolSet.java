@@ -1,5 +1,5 @@
 package com.termux.app.mcp.tools.notify;
-import com.termux.app.mcp.core.Specs;
+import com.termux.app.mcp.tools.notify.NotifySpecs;
 import com.termux.app.mcp.core.ToolContext;
 import com.termux.app.mcp.core.ToolRegistry;
 import com.termux.app.mcp.core.ToolSet;
@@ -16,12 +16,12 @@ public final class NotifyToolSet extends ToolSet {
     public NotifyToolSet(ToolContext ctx) { super(ctx); }
 
     public void register(ToolRegistry reg) {
-        reg.register(make(Specs.notify, a -> Json.obj("result",
+        reg.register(make(NotifySpecs.notify, a -> Json.obj("result",
             NotifyService.notifyAction(ctx.context, Json.str(a, "action", "list"),
                 (int) Json.num(a, "id", 1),
                 Json.str(a, "title", ""), Json.str(a, "body", "")))));
 
-        reg.register(make(Specs.media, a -> Json.obj("result",
+        reg.register(make(NotifySpecs.media, a -> Json.obj("result",
             MediaControl.control(ctx.context, Json.str(a, "action", "state")))));
     }
 

@@ -40,10 +40,10 @@ final class SessionsListRenderer {
 
     void renderSessions() {
         if (owner.sessHost == null) return;
-        java.util.List<String[]> rows = ShellSessions.get().listSessions();
+        java.util.List<String[]> rows = com.termux.app.TermuxApplication.mcpDependencies().sessions().listSessions();
         int alive = 0;
         for (String[] r : rows) if (Boolean.parseBoolean(r[1])) alive++;
-        java.util.List<String[]> endedRows = ShellSessions.get().recentEnded();
+        java.util.List<String[]> endedRows = com.termux.app.TermuxApplication.mcpDependencies().sessions().recentEnded();
         if (sessLiveCount != null) sessLiveCount.setText(pad2(alive));
         if (sessEndedCount != null) sessEndedCount.setText(pad2(endedRows.size()));
 
@@ -55,7 +55,7 @@ final class SessionsListRenderer {
         if (owner.sessStatCards != null) {
             ((TextView) owner.sessStatCards[0].getChildAt(1)).setText(String.valueOf(alive));
             int cmdSum = 0;
-            for (String[] one : ShellSessions.get().listSessions()) {
+            for (String[] one : com.termux.app.TermuxApplication.mcpDependencies().sessions().listSessions()) {
                 if (one.length > 3) {
                     try {
                         cmdSum += Integer.parseInt(one[3]);
@@ -130,8 +130,8 @@ final class SessionsListRenderer {
     public void refreshSessionsLive() {
         if (owner.sessStatCards == null || owner.sessLive == null) return;
         try {
-            java.util.List<String[]> rows = ShellSessions.get().listSessions();
-            java.util.List<String[]> ended = ShellSessions.get().recentEnded();
+            java.util.List<String[]> rows = com.termux.app.TermuxApplication.mcpDependencies().sessions().listSessions();
+            java.util.List<String[]> ended = com.termux.app.TermuxApplication.mcpDependencies().sessions().recentEnded();
             int alive = 0;
             for (String[] r : rows) if (Boolean.parseBoolean(r[1])) alive++;
             if (sessLiveCount != null) sessLiveCount.setText(pad2(alive));
@@ -141,7 +141,7 @@ final class SessionsListRenderer {
             if (owner.sessStatCards != null) {
                 ((TextView) owner.sessStatCards[0].getChildAt(1)).setText(String.valueOf(alive));
                 int cmdSum2 = 0;
-                for (String[] one : ShellSessions.get().listSessions()) {
+                for (String[] one : com.termux.app.TermuxApplication.mcpDependencies().sessions().listSessions()) {
                     if (one.length > 3) {
                         try {
                             cmdSum2 += Integer.parseInt(one[3]);

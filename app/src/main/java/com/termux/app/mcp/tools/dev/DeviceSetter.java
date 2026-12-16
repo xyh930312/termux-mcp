@@ -4,8 +4,6 @@ import com.termux.shared.mcp.McpToolSpec;
 
 /** 设备设置门面：系统控制、剪贴板、前台应用分别委托子模块。 */
 public final class DeviceSetter {
-    private static final DeviceSetter INSTANCE = new DeviceSetter();
-    public static DeviceSetter get() { return INSTANCE; }
     private final SystemControls controls = new SystemControls();
     private final ClipboardTool clipboard = new ClipboardTool();
     private final ForegroundApp foregroundApp = new ForegroundApp();

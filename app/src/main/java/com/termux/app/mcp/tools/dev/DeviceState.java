@@ -16,21 +16,18 @@ import com.termux.shared.mcp.McpToolSpec;
 /** 设备能力门面：保留原有 7 个入口，实现按职责下沉到各 Reader/Setter。 */
 public final class DeviceState {
 
-    private static final DeviceState INSTANCE = new DeviceState();
+    private final SystemStateReader reader = new SystemStateReader();
+    private final DeviceSetter setter = new DeviceSetter();
 
-    /** 单例访问器：能力由实例承载，避免静态方法不可替换。 */
-    public static DeviceState get() { return INSTANCE; }
-
-
-    private DeviceState() {}
+    public DeviceState() {}
 
     public String state(Context c, String action) throws McpToolSpec.McpError {
-        return SystemStateReader.get().state(c, action);
+        return reader.state(c, action);
     }
 
     public String set(Context c, String action, int value, int ms, String stream,
                              String key, int keyValue) throws McpToolSpec.McpError {
-        return DeviceSetter.get().set(c, action, value, ms, stream, key, keyValue);
+        return setter.set(c, action, value, ms, stream, key, keyValue);
     }
 
     public String sensorRead(Context c, String name, int type, int ms) throws McpToolSpec.McpError {
@@ -42,7 +39,7 @@ public final class DeviceState {
     }
 
     public String clip(Context c, String action, String text) throws McpToolSpec.McpError {
-        return DeviceSetter.get().clip(c, action, text);
+        return setter.clip(c, action, text);
     }
 
     public String location(Context c, String action, String provider, int ms) throws McpToolSpec.McpError {
@@ -50,6 +47,6 @@ public final class DeviceState {
     }
 
     public String foreground(Context c) throws McpToolSpec.McpError {
-        return DeviceSetter.get().foreground(c);
+        return setter.foreground(c);
     }
 }

@@ -13,7 +13,7 @@ import java.util.Set;
 
 /**
  * 清单瘦身：tools/list 每次都要把全部工具发给客户端，schema 常驻上下文。
- * 这里在**输出时**把描述压短、把自明的参数描述去掉，源声明（Specs.java）保持完整。
+ * 这里在**输出时**把描述压短、把自明的参数描述去掉，源声明（各工具包内 *Specs.java）保持完整。
  * 要回滚：把 ToolRegistry.list() 里的 slim() 去掉即可。
  */
 public final class SpecSlim {

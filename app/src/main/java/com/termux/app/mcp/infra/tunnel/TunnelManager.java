@@ -19,10 +19,12 @@ public final class TunnelManager {
      */
     public enum State { STOPPED, STARTING, UP, BACKOFF }
 
-    private TunnelManager() {}
+    private final TunnelEngine engine = new TunnelEngine();
 
-    public static State state() {
-        switch (TunnelEngine.get().state()) {
+    public TunnelManager() {}
+
+    public State state() {
+        switch (engine.state()) {
             case UP:
                 return State.UP;
             case SPAWNING:
@@ -39,8 +41,8 @@ public final class TunnelManager {
     }
 
     /** 文案用引擎的细化状态，比粗粒度枚举更准。 */
-    public static String stateLabel() {
-        TunnelState s = TunnelEngine.get().state();
+    public String stateLabel() {
+        TunnelState s = engine.state();
         switch (s) {
             case UP:
                 return "已连接";
@@ -60,26 +62,26 @@ public final class TunnelManager {
         }
     }
 
-    public static long upSince() {
-        return TunnelEngine.get().upSince();
+    public long upSince() {
+        return engine.upSince();
     }
 
-    public static boolean isRunning() {
-        return TunnelEngine.get().alive();
+    public boolean isRunning() {
+        return engine.alive();
     }
 
     /** App 启动或回到前台：用户没手动关就确保在跑。 */
-    public static void ensureStarted(Context context) {
-        TunnelEngine.get().start(context);
+    public void ensureStarted(Context context) {
+        engine.start(context);
     }
 
     /** 用户长按：返回直接给 toast 的真话。 */
-    public static String retryNow(Context context) {
-        return TunnelEngine.get().retry(context);
+    public String retryNow(Context context) {
+        return engine.retry(context);
     }
 
     /** 用户长按：停掉，且不再自动恢复。 */
-    public static void stop() {
-        TunnelEngine.get().stop();
+    public void stop() {
+        engine.stop();
     }
 }

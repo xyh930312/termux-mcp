@@ -1,6 +1,18 @@
 package com.termux.app.mcp;
 import com.termux.app.mcp.tools.AllTools;
-import com.termux.app.mcp.core.Specs;
+import com.termux.app.mcp.tools.adb.AdbSpecs;
+import com.termux.app.mcp.tools.ble.BleSpecs;
+import com.termux.app.mcp.tools.dev.DevSpecs;
+import com.termux.app.mcp.tools.dev.SysSpecs;
+import com.termux.app.mcp.tools.exec.ExecSpecs;
+import com.termux.app.mcp.tools.fs.FsSpecs;
+import com.termux.app.mcp.tools.job.JobSpecs;
+import com.termux.app.mcp.tools.net.NetSpecs;
+import com.termux.app.mcp.tools.notify.NotifySpecs;
+import com.termux.app.mcp.tools.pkg.PkgSpecs;
+import com.termux.app.mcp.tools.session.SessionSpecs;
+import com.termux.app.mcp.tools.usb.UsbSpecs;
+import com.termux.app.mcp.tools.web.WebSpecs;
 import com.termux.app.mcp.core.Tool;
 import com.termux.app.mcp.core.ToolRegistry;
 import static org.junit.Assert.assertEquals;
@@ -29,14 +41,22 @@ import java.util.Set;
  */
 public class RegistryTest {
 
+    private static final Class<?>[] SPEC_GROUPS = {
+        AdbSpecs.class, UsbSpecs.class, BleSpecs.class, WebSpecs.class,
+        FsSpecs.class, NetSpecs.class, ExecSpecs.class, SessionSpecs.class,
+        JobSpecs.class, PkgSpecs.class, DevSpecs.class, SysSpecs.class, NotifySpecs.class
+    };
+
     private static List<McpToolSpec> declaredSpecs() throws Exception {
         List<McpToolSpec> out = new ArrayList<>();
-        for (Field f : Specs.class.getDeclaredFields()) {
-            int mod = f.getModifiers();
-            if (Modifier.isStatic(mod) && Modifier.isFinal(mod) && f.getType() == McpToolSpec.class) {
-                McpToolSpec s = (McpToolSpec) f.get(null);
-                assertNotNull("Specs." + f.getName() + " 为 null", s);
-                out.add(s);
+        for (Class<?> group : SPEC_GROUPS) {
+            for (Field f : group.getDeclaredFields()) {
+                int mod = f.getModifiers();
+                if (Modifier.isStatic(mod) && Modifier.isFinal(mod) && f.getType() == McpToolSpec.class) {
+                    McpToolSpec s = (McpToolSpec) f.get(null);
+                    assertNotNull(group.getSimpleName() + "." + f.getName() + " 为 null", s);
+                    out.add(s);
+                }
             }
         }
         return out;
@@ -54,12 +74,14 @@ public class RegistryTest {
     @Test
     public void specsFieldNamesMatchToolNames_andNoDuplicates() throws Exception {
         List<String> names = new ArrayList<>();
-        for (Field f : Specs.class.getDeclaredFields()) {
-            int mod = f.getModifiers();
-            if (Modifier.isStatic(mod) && Modifier.isFinal(mod) && f.getType() == McpToolSpec.class) {
-                McpToolSpec s = (McpToolSpec) f.get(null);
-                assertEquals("字段名与工具名不一致: " + f.getName() + " vs " + s.name, f.getName(), s.name);
-                names.add(s.name);
+        for (Class<?> group : SPEC_GROUPS) {
+            for (Field f : group.getDeclaredFields()) {
+                int mod = f.getModifiers();
+                if (Modifier.isStatic(mod) && Modifier.isFinal(mod) && f.getType() == McpToolSpec.class) {
+                    McpToolSpec s = (McpToolSpec) f.get(null);
+                    assertEquals("字段名与工具名不一致: " + f.getName() + " vs " + s.name, f.getName(), s.name);
+                    names.add(s.name);
+                }
             }
         }
         assertFalse("Specs 里应当有工具声明", names.isEmpty());

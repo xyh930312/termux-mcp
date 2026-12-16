@@ -1,10 +1,10 @@
-package com.termux.app.mcp.core;
+package com.termux.app.mcp.tools.ble;
 import com.termux.shared.mcp.Json;
 import com.termux.shared.mcp.McpToolSpec;
 
-/** 工具声明分组：SpecsBle。 */
-public final class SpecsBle {
-    private SpecsBle() {}
+/** 工具声明：BleSpecs。 */
+public final class BleSpecs {
+    private BleSpecs() {}
 
     public static final McpToolSpec ble_grant = new McpToolSpec("ble_grant",
             "申请蓝牙运行时权限（BLUETOOTH_SCAN / BLUETOOTH_CONNECT / 定位）。扫描和连接前必须先授权。",

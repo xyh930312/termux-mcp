@@ -24,7 +24,7 @@ public final class SessionsScreen {
     }
 
 
-    // 「最近结束」数据源统一在 ShellSessions.get().recentEnded()：所有 kill 路径（UI / MCP 工具 / 超时）
+    // 「最近结束」数据源统一在 com.termux.app.TermuxApplication.mcpDependencies().sessions().recentEnded()：所有 kill 路径（UI / MCP 工具 / 超时）
     // 都经 ShellSessions.killSession/killAll 汇聚记录，避免工具层关闭会话时漏记。
 
     public View buildSessions() {
@@ -165,7 +165,7 @@ public final class SessionsScreen {
 
     private void newSession() {
         try {
-            ShellSession s = ShellSessions.get().createSession();
+            ShellSession s = com.termux.app.TermuxApplication.mcpDependencies().sessions().createSession();
             owner.toast("已新建会话 " + s.id);
             list.renderSessions();
         } catch (Throwable e) {
@@ -176,10 +176,10 @@ public final class SessionsScreen {
     private void cleanIdle() {
         long cutoff = System.currentTimeMillis() - 30 * 60 * 1000L;
         int n = 0;
-        for (String[] r : ShellSessions.get().listSessions()) {
+        for (String[] r : com.termux.app.TermuxApplication.mcpDependencies().sessions().listSessions()) {
             long last = list.parseLong(r[2], 0);
             if (last > 0 && last < cutoff) {
-                if (ShellSessions.get().killSession(r[0])) n++;
+                if (com.termux.app.TermuxApplication.mcpDependencies().sessions().killSession(r[0])) n++;
             }
         }
         owner.toast(n > 0 ? "已清理 " + n + " 个空闲会话" : "没有超过 30 分钟的空闲会话");
@@ -191,7 +191,7 @@ public final class SessionsScreen {
             .setTitle("结束会话")
             .setMessage("结束会话 " + id + "？")
             .setPositiveButton("结束", (d, w) -> {
-                if (ShellSessions.get().killSession(id)) {
+                if (com.termux.app.TermuxApplication.mcpDependencies().sessions().killSession(id)) {
                     owner.toast("已结束 " + id);
                     list.renderSessions();
                 }
@@ -202,7 +202,7 @@ public final class SessionsScreen {
     }
 
     void showSessionDetail(String id) {
-        ShellSession s = ShellSessions.get().session(id);
+        ShellSession s = com.termux.app.TermuxApplication.mcpDependencies().sessions().session(id);
         String detail = "会话 ID: " + id + "\n"
             + "状态: " + (s == null ? "已结束" : (s.alive() ? "运行中" : "已退出")) + "\n"
             + "工作目录: " + TermuxEnv.pretty(TermuxEnv.HOME) + "\n"

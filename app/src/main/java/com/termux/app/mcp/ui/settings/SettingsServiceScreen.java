@@ -9,7 +9,7 @@ import com.termux.app.mcp.infra.tunnel.TunnelManager;
 import com.termux.app.mcp.infra.ui.BridgeUi;
 import com.termux.app.mcp.server.TermuxMcpServer;
 import com.termux.app.mcp.server.TermuxToolHost;
-import com.termux.app.mcp.server.ToolStats;
+import com.termux.app.mcp.core.ToolStats;
 import com.termux.app.mcp.ui.overlay.IconView;
 import com.termux.app.mcp.ui.overlay.SparkView;
 import com.termux.app.mcp.ui.overlay.ToggleView;
@@ -151,12 +151,12 @@ View buildService() {
         head.addView(ht, htp);
         tunPill = BridgeUi.pill(this, "未连接", BridgeUi.TX2, BridgeUi.SURFACE2, BridgeUi.LINE);
         tunPill.setOnLongClickListener(v -> {
-            boolean live = TunnelManager.isRunning() || TunnelManager.state() == TunnelManager.State.STARTING;
+            boolean live = com.termux.app.TermuxApplication.mcpDependencies().tunnel().isRunning() || com.termux.app.TermuxApplication.mcpDependencies().tunnel().state() == TunnelManager.State.STARTING;
             if (live) {
-                TunnelManager.stop();
+                com.termux.app.TermuxApplication.mcpDependencies().tunnel().stop();
                 toast("隧道已关闭（长按地址栏可重开）");
             } else {
-                toast(TunnelManager.retryNow(this));
+                toast(com.termux.app.TermuxApplication.mcpDependencies().tunnel().retryNow(this));
             }
             refreshService();
             return true;
@@ -183,7 +183,7 @@ View buildService() {
         urlBox.addView(copyIcon, cpp);
         urlBox.setOnClickListener(v -> copyUrl());
         urlBox.setOnLongClickListener(v -> {
-            toast(TunnelManager.retryNow(this));
+            toast(com.termux.app.TermuxApplication.mcpDependencies().tunnel().retryNow(this));
             return true;
         });
 
@@ -214,7 +214,7 @@ View buildService() {
 
         errLine = txt("", 11.5f, BridgeUi.AMBER);
         errLine.setPadding(0, dp(12), 0, 0);
-        errLine.setOnClickListener(v -> toast(TunnelManager.retryNow(this)));
+        errLine.setOnClickListener(v -> toast(com.termux.app.TermuxApplication.mcpDependencies().tunnel().retryNow(this)));
         card.addView(errLine);
 
         b.addView(sectionLabel("分享给 AI"));
@@ -285,14 +285,14 @@ void refreshService() {
 
         spark.push(TermuxMcpServer.getRequestCount());
 
-        TunnelManager.State st = TunnelManager.state();
-        tunPill.setText(TunnelManager.stateLabel());
+        TunnelManager.State st = com.termux.app.TermuxApplication.mcpDependencies().tunnel().state();
+        tunPill.setText(com.termux.app.TermuxApplication.mcpDependencies().tunnel().stateLabel());
         boolean up = st == TunnelManager.State.UP;
         tunPill.setTextColor(up ? BridgeUi.G2 : BridgeUi.TX2);
         tunPill.setBackground(BridgeUi.round(this, up ? BridgeUi.G_BG : BridgeUi.SURFACE2, 6,
             up ? BridgeUi.G_LINE : BridgeUi.LINE));
         // 这里以前写死 "1.0s"，看着像握手延迟，其实永远是那个字符串
-        long upMs = TunnelManager.upSince();
+        long upMs = com.termux.app.TermuxApplication.mcpDependencies().tunnel().upSince();
         tunValue.setText(up && upMs > 0
             ? uptime(System.currentTimeMillis() - upMs) : (up ? "刚连接" : "—"));
         if (tunSub != null) {
@@ -306,7 +306,7 @@ void refreshService() {
             }
         }
 
-        int count = ToolStats.get().lastCount;
+        int count = com.termux.app.TermuxApplication.mcpDependencies().stats().lastCount;
         toolsValue.setText(count > 0 ? String.valueOf(count) : "—");
         toolsSub.setText(count > 0 ? "全部就绪" : "尚未加载");
 

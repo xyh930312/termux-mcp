@@ -103,7 +103,7 @@ final class BleCommandRouter {
             case "status": return mgr.info();
             case "devices": return mgr.devicesText();
             case "perm": return mgr.grantedState();
-            case "grant": return com.termux.app.mcp.tools.web.WebOverlayManager.get().grant(mgr.app, mgr.perms());
+            case "grant": return mgr.web == null ? "网页悬浮窗服务未就绪" : mgr.web.grant(mgr.app, mgr.perms());
             case "logClear": {
                 synchronized (mgr.LOCK) {
                     mgr.LOG.clear();

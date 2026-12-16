@@ -1,6 +1,6 @@
 package com.termux.app.mcp.tools.exec;
 import com.termux.app.mcp.tools.session.ShellResult;
-import com.termux.app.mcp.core.Specs;
+import com.termux.app.mcp.tools.exec.ExecSpecs;
 import com.termux.app.mcp.core.ToolContext;
 import com.termux.app.mcp.core.ToolRegistry;
 import com.termux.app.mcp.core.ToolSet;
@@ -13,11 +13,16 @@ import java.util.*;
 
 /** ExecToolSet：由 gen_all_tools.py 从 TermuxToolHost 逐字提取生成。 */
 public final class ExecToolSet extends ToolSet {
-    public ExecToolSet(ToolContext ctx) { super(ctx); }
+    private final com.termux.app.mcp.tools.ToolDependencies deps;
+
+    public ExecToolSet(ToolContext ctx, com.termux.app.mcp.tools.ToolDependencies deps) {
+        super(ctx);
+        this.deps = deps;
+    }
 
     public void register(ToolRegistry reg) {
-        reg.register(make(Specs.termux_exec, this::exec));
-        reg.register(make(Specs.exec_bg, this::execBg));
+        reg.register(make(ExecSpecs.termux_exec, this::exec));
+        reg.register(make(ExecSpecs.exec_bg, this::execBg));
     }
 
     public String exec(Map<String, Object> args) throws McpToolSpec.McpError {
@@ -27,7 +32,7 @@ public final class ExecToolSet extends ToolSet {
         long timeout = ctx.clampTimeout(Json.num(args, "timeout_ms", ctx.defaultTimeoutMs));
         long t0 = System.currentTimeMillis();
         try {
-            ShellResult r = ShellSessions.get().exec(cmd, timeout);
+            ShellResult r = deps.sessions().exec(cmd, timeout);
             if (r.exitCode == 124) BridgeLog.detailFail("超时 " + timeout + "ms");
             else BridgeLog.exit(r.exitCode);
             BridgeLog.detail(cmd);

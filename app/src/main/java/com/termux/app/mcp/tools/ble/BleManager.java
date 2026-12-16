@@ -58,11 +58,10 @@ public final class BleManager {
     public final BleScanner bleScanner = new BleScanner(this);
     final BlePairing pairing = new BlePairing(this);
     final BleAdvertiser adv = new BleAdvertiser(this);
-    private static final BleManager INSTANCE = new BleManager();
+    /** 供网页桥接授权调用；由依赖容器装配。 */
+    public com.termux.app.mcp.tools.web.WebOverlayManager web;
 
-    /** 进程级单例访问器：BLE 适配器是全局唯一资源。 */
-    public static BleManager get() { return INSTANCE; }
-
+    public BleManager() {}
 
     // ---- 委托到 BlePairing（配对/经典蓝牙） ----
     public String adapterInfo() { return pairing.adapterInfo(); }
@@ -147,7 +146,6 @@ public final class BleManager {
     final BleMulti multi = new BleMulti(this);
     private final BleConnection connection = new BleConnection(this);
 
-    private BleManager() { }
 
     // ------------------------------------------------------------ 初始化 / 状态
 

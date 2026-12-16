@@ -1,10 +1,10 @@
-package com.termux.app.mcp.core;
+package com.termux.app.mcp.tools.usb;
 import com.termux.shared.mcp.Json;
 import com.termux.shared.mcp.McpToolSpec;
 
-/** 工具声明分组：SpecsUsb。 */
-public final class SpecsUsb {
-    private SpecsUsb() {}
+/** 工具声明：UsbSpecs。 */
+public final class UsbSpecs {
+    private UsbSpecs() {}
 
     public static final McpToolSpec usb_list = new McpToolSpec("usb_list",
             "列出 USB 主机侧的所有外接设备：VID/PID、类、接口、端点（地址/方向/类型）、是否已授权。"

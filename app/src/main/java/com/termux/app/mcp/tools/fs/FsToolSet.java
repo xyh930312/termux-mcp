@@ -1,5 +1,5 @@
 package com.termux.app.mcp.tools.fs;
-import com.termux.app.mcp.core.Specs;
+import com.termux.app.mcp.tools.fs.FsSpecs;
 import com.termux.app.mcp.core.ToolContext;
 import com.termux.app.mcp.core.ToolRegistry;
 import com.termux.app.mcp.core.ToolSet;
@@ -21,15 +21,15 @@ public final class FsToolSet extends ToolSet {
     }
 
     public void register(ToolRegistry reg) {
-        reg.register(make(Specs.fs_read, readWrite::fsRead));
-        reg.register(make(Specs.fs_write, readWrite::fsWrite));
-        reg.register(make(Specs.fs_list, readWrite::fsList));
-        reg.register(make(Specs.fs_stat, readWrite::fsStat));
-        reg.register(make(Specs.fs_delete, mutations::fsDelete));
-        reg.register(make(Specs.fs_move, mutations::fsMove));
-        reg.register(make(Specs.fs_mkdir, mutations::fsMkdir));
-        reg.register(make(Specs.fs_find, finder::fsFind));
-        reg.register(make(Specs.fs_copy, mutations::fsCopy));
+        reg.register(make(FsSpecs.fs_read, readWrite::fsRead));
+        reg.register(make(FsSpecs.fs_write, readWrite::fsWrite));
+        reg.register(make(FsSpecs.fs_list, readWrite::fsList));
+        reg.register(make(FsSpecs.fs_stat, readWrite::fsStat));
+        reg.register(make(FsSpecs.fs_delete, mutations::fsDelete));
+        reg.register(make(FsSpecs.fs_move, mutations::fsMove));
+        reg.register(make(FsSpecs.fs_mkdir, mutations::fsMkdir));
+        reg.register(make(FsSpecs.fs_find, finder::fsFind));
+        reg.register(make(FsSpecs.fs_copy, mutations::fsCopy));
     }
 
     public String fsRead(Map<String, Object> args) throws McpToolSpec.McpError { return readWrite.fsRead(args); }

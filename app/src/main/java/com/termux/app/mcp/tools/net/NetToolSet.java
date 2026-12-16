@@ -1,6 +1,6 @@
 package com.termux.app.mcp.tools.net;
 import com.termux.app.mcp.tools.session.ShellResult;
-import com.termux.app.mcp.core.Specs;
+import com.termux.app.mcp.tools.net.NetSpecs;
 import com.termux.app.mcp.core.ToolContext;
 import com.termux.app.mcp.core.ToolRegistry;
 import com.termux.app.mcp.core.ToolSet;
@@ -15,13 +15,18 @@ import java.util.concurrent.*;
 
 /** NetToolSet：由 gen_all_tools.py 从 TermuxToolHost 逐字提取生成。 */
 public final class NetToolSet extends ToolSet {
-    public NetToolSet(ToolContext ctx) { super(ctx); }
+    private final com.termux.app.mcp.tools.ToolDependencies deps;
+
+    public NetToolSet(ToolContext ctx, com.termux.app.mcp.tools.ToolDependencies deps) {
+        super(ctx);
+        this.deps = deps;
+    }
 
     public void register(ToolRegistry reg) {
-        reg.register(make(Specs.net_probe, this::netProbe));
-        reg.register(make(Specs.port_check, this::portCheck));
-        reg.register(make(Specs.archive, this::archive));
-        reg.register(make(Specs.http_download, this::httpDownload));
+        reg.register(make(NetSpecs.net_probe, this::netProbe));
+        reg.register(make(NetSpecs.port_check, this::portCheck));
+        reg.register(make(NetSpecs.archive, this::archive));
+        reg.register(make(NetSpecs.http_download, this::httpDownload));
     }
 
     public String netProbe(Map<String, Object> args) throws McpToolSpec.McpError {
@@ -104,7 +109,7 @@ public final class NetToolSet extends ToolSet {
             }
             long timeout = ctx.clampTimeout(Json.num(args, "timeout_ms", 180000));
             try {
-                ShellResult r = ShellSessions.get().exec(cmd + " 2>&1", timeout);
+                ShellResult r = deps.sessions().exec(cmd + " 2>&1", timeout);
                 if (r.exitCode != 0) {
                     throw new McpToolSpec.McpError(-32001, "解包失败(exit " + r.exitCode + "): " + ctx.tail(r.output, 500));
                 }
@@ -135,7 +140,7 @@ public final class NetToolSet extends ToolSet {
                 String cmd = "tar " + flag + " " + ctx.shellArg(out.getPath())
                     + " -C " + ctx.shellArg(base.getPath()) + " " + ctx.shellArg(src.getName());
                 long timeout = ctx.clampTimeout(Json.num(args, "timeout_ms", 180000));
-                ShellResult r = ShellSessions.get().exec(cmd + " 2>&1", timeout);
+                ShellResult r = deps.sessions().exec(cmd + " 2>&1", timeout);
                 if (r.exitCode != 0) {
                     throw new McpToolSpec.McpError(-32001, "打包失败(exit " + r.exitCode + "): " + ctx.tail(r.output, 400));
                 }

@@ -1,10 +1,10 @@
-package com.termux.app.mcp.core;
+package com.termux.app.mcp.tools.web;
 import com.termux.shared.mcp.Json;
 import com.termux.shared.mcp.McpToolSpec;
 
-/** 工具声明分组：SpecsWeb。 */
-public final class SpecsWeb {
-    private SpecsWeb() {}
+/** 工具声明：WebSpecs。 */
+public final class WebSpecs {
+    private WebSpecs() {}
 
     public static final McpToolSpec web_show = new McpToolSpec("web_show",
             "在系统最上层开一个网页窗（独立悬浮窗），主体是 WebView，可圆角、可拖动、可关闭、可最小化。"
