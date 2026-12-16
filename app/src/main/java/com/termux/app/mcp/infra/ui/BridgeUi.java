@@ -250,6 +250,8 @@ public final class BridgeUi {
         r.addView(main, mp);
 
         TextView t = text(c, title, 13, TITLE);
+        t.setSingleLine(true);
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
         main.addView(t);
         if (sub != null && !sub.isEmpty()) {
             TextView s = monoText(c, sub, 11, TX3);
@@ -262,6 +264,9 @@ public final class BridgeUi {
         if (right != null && !right.isEmpty()) {
             TextView v = monoText(c, right, 12, rightColor);
             v.setSingleLine(true);
+            int max = (int) (c.getResources().getDisplayMetrics().widthPixels * 0.46f);
+            v.setMaxWidth(max);
+            v.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
             r.addView(v);
         }
         if (chevron) {

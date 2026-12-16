@@ -375,7 +375,7 @@ void fillShare() {
         shareList.addView(topicRow);
         shareList.addView(BridgeUi.divider(this, BridgeUi.LINE2, 14));
 
-        LinearLayout allRow = BridgeUi.row(this, IconView.Kind.COPY, "复制全部给别的 AI", null,
+        LinearLayout allRow = BridgeUi.row(this, IconView.Kind.COPY, "复制全部给 AI", null,
             null, BridgeUi.TX3, false);
         allRow.setOnClickListener(v -> {
             StringBuilder sb = new StringBuilder();
