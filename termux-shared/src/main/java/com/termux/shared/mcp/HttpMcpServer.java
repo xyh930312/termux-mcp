@@ -16,6 +16,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -54,6 +57,12 @@ public final class HttpMcpServer {
         new java.util.concurrent.atomic.AtomicLong(0);
     private volatile long startedAt;
     private final CopyOnWriteArrayList<SseClient> sseClients = new CopyOnWriteArrayList<>();
+    /** 广播可能从 UI 主线程触发（工具开关），写 socket 必须挪到后台线程，避免 NetworkOnMainThreadException。 */
+    private final ExecutorService sseBroadcaster = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "mcp-sse-broadcast");
+        t.setDaemon(true);
+        return t;
+    });
 
     public HttpMcpServer(String bindAddress, int port, String token,
                          McpToolSpec.Host host, Log log) {
@@ -76,9 +85,13 @@ public final class HttpMcpServer {
         }
     }
 
-    /** 向所有已连接的 SSE 客户端广播 tools/list_changed。 */
+    /** 向所有已连接的 SSE 客户端广播 tools/list_changed（异步，任意线程可调用）。 */
     public void notifyToolsChanged() {
-        broadcast("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}");
+        final String msg = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}";
+        try {
+            sseBroadcaster.execute(() -> broadcast(msg));
+        } catch (RejectedExecutionException ignored) {
+        }
     }
 
     private void broadcast(String json) {
