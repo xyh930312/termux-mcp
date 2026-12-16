@@ -56,7 +56,7 @@ public class SettingsToolsScreen extends SettingsServiceScreen {
 View buildTools() {
         ScrollView s = page();
         LinearLayout b = body(s);
-        b.addView(header("工具", "TERMUX · MCP", "14 就绪", false));
+        b.addView(header("工具", "TERMUX · MCP", "— 就绪", false));
         toolsLive = lastLiveText;   // 显式绑定工具屏的实时标签，不靠 header 副作用（header 会被其它屏覆盖）
 
         LinearLayout stats = BridgeUi.horizontal(this);
@@ -64,7 +64,7 @@ View buildTools() {
         b.addView(stats);
         LinearLayout c1 = BridgeUi.statCard(this, "ENABLED", "—/—", "已启用");
         stats.addView(c1, weight(1f, 0));
-        LinearLayout c2 = BridgeUi.statCard(this, "CALLS", "0", "今日调用");
+        LinearLayout c2 = BridgeUi.statCard(this, "CALLS", "0", "本次调用");
         stats.addView(c2, weight(1f, 9));
         LinearLayout c3 = BridgeUi.statCard(this, "AVG", "—", "平均耗时");
         stats.addView(c3, weight(1f, 9));
@@ -287,8 +287,8 @@ View toolRow(McpToolSpec spec, boolean on) {
             if (checked) set.remove(spec.name);
             else set.add(spec.name);
             BridgePrefs.setDisabledTools(this, set);
-            // 开关切换后即时刷新 ENABLED 计数与「N 就绪」，工具保留在列表里
-            // 服务端 listTools/callTool 每次都实时读 BridgePrefs 的禁用集，无需重启
+            // 服务端 listTools/callTool 每次实时读禁用集；同时广播 list_changed 让客户端刷新
+            TermuxMcpServer.notifyToolsChanged();
             refreshEnabledStat();
         });
         r.addView(sw);

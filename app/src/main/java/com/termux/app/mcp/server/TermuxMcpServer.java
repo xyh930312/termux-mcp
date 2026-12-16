@@ -115,6 +115,11 @@ public final class TermuxMcpServer {
         start(context);
     }
 
+    /** 工具启用/禁用状态变化时通知所有 SSE 客户端刷新 tools/list。 */
+    public static synchronized void notifyToolsChanged() {
+        if (server != null) server.notifyToolsChanged();
+    }
+
     /** 只重启 MCP 服务与工具会话，不停止隧道（本地端口探活失败时使用）。 */
     public static synchronized void restartMcpOnly(Context context) {
         BridgeLog.i(BridgeLog.SERVER, "仅重启 MCP 服务（隧道不动）");
