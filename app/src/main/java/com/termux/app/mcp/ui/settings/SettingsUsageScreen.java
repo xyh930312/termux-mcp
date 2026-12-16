@@ -12,6 +12,7 @@ import com.termux.app.mcp.server.TermuxToolHost;
 import com.termux.app.mcp.core.ToolStats;
 import com.termux.app.mcp.ui.overlay.IconView;
 import com.termux.app.mcp.ui.overlay.SparkView;
+import com.termux.app.mcp.ui.overlay.HeatGridView;
 import com.termux.app.mcp.ui.overlay.ToggleView;
 import android.app.Activity;
 import android.app.AlertDialog;
@@ -161,7 +162,13 @@ void renderUsage() {
             xlabels = dateLabels(30, new int[]{0, 10, 20, 29});
             usageHost.addView(BridgeUi.groupHead(this, "调用趋势 · 30D", String.valueOf(sum(series))));
         }
-        usageHost.addView(barChart(series, xlabels, BridgeUi.G));
+        LinearLayout heatWrap = BridgeUi.vertical(this);
+        heatWrap.setPadding(0, dp(12), 0, dp(2));
+        HeatGridView heat = new HeatGridView(this);
+        heat.setData(series, BridgeUi.G);
+        heatWrap.addView(heat, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        usageHost.addView(heatWrap, BridgeUi.matchWrap());
 
         // === 工具调用排行 ===
         usageHost.addView(BridgeUi.groupHead(this, "工具调用排行 · 本次运行", "TOP 5"));
