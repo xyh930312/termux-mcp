@@ -199,9 +199,11 @@ public final class Json {
             }
             while (i < s.length()) {
                 skipWs();
+                if (i >= s.length() || s.charAt(i) != '"') throw new IllegalArgumentException("JSON 对象键不是字符串");
                 String k = readString();
                 skipWs();
-                if (i < s.length() && s.charAt(i) == ':') i++;
+                if (i >= s.length() || s.charAt(i) != ':') throw new IllegalArgumentException("JSON 对象缺少冒号");
+                i++;
                 m.put(k, readValue());
                 skipWs();
                 if (i < s.length() && s.charAt(i) == ',') {
@@ -210,11 +212,11 @@ public final class Json {
                 }
                 if (i < s.length() && s.charAt(i) == '}') {
                     i++;
-                    break;
+                    return m;
                 }
-                break;
+                throw new IllegalArgumentException("JSON 对象未闭合");
             }
-            return m;
+            throw new IllegalArgumentException("JSON 对象未闭合");
         }
 
         List<Object> readArray() {
@@ -234,19 +236,21 @@ public final class Json {
                 }
                 if (i < s.length() && s.charAt(i) == ']') {
                     i++;
-                    break;
+                    return list;
                 }
-                break;
+                throw new IllegalArgumentException("JSON 数组未闭合");
             }
-            return list;
+            throw new IllegalArgumentException("JSON 数组未闭合");
         }
 
         String readString() {
             StringBuilder sb = new StringBuilder();
             if (i < s.length() && s.charAt(i) == '"') i++;
+            else throw new IllegalArgumentException("JSON 字符串缺少引号");
+            boolean closed = false;
             while (i < s.length()) {
                 char c = s.charAt(i++);
-                if (c == '"') break;
+                if (c == '"') { closed = true; break; }
                 if (c != '\\') {
                     sb.append(c);
                     continue;
@@ -268,6 +272,7 @@ public final class Json {
                     default: sb.append(e);
                 }
             }
+            if (!closed) throw new IllegalArgumentException("JSON 字符串未闭合");
             return sb.toString();
         }
 
