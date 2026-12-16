@@ -894,6 +894,7 @@ public final class McpDev {
         LocationManager lm = (LocationManager) c.getSystemService(Context.LOCATION_SERVICE);
         if (lm == null) throw new McpToolSpec.McpError(-32001, "拿不到 LocationManager", "unsupported");
         String a = action == null ? "last" : action.trim().toLowerCase(Locale.ROOT);
+        if (a.equals("gnss") || a.equals("sat") || a.equals("satellites")) return gnss(c, ms);
         String prov = provider == null ? "" : provider.trim();
         if (prov.isEmpty()) {
             if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) prov = LocationManager.GPS_PROVIDER;

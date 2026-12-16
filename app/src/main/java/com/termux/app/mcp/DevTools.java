@@ -40,12 +40,12 @@ public final class DevTools {
         reg.register(make(Specs.clip, a -> Json.obj("result",
             McpDev.clip(ctx.context, Json.str(a, "action", "get"), Json.str(a, "text", "")))));
 
-        reg.register(make(Specs.location, a -> Json.obj("result",
-            McpDev.location(ctx.context, Json.str(a, "action", "last"),
-                Json.str(a, "provider", ""), (int) Json.num(a, "ms", 12000)))));
-
-        reg.register(make(Specs.gnss, a -> Json.obj("result",
-            McpDev.gnss(ctx.context, (int) Json.num(a, "ms", 3000)))));
+        reg.register(make(Specs.location, a -> {
+            String act = Json.str(a, "action", "last");
+            boolean sat = "gnss".equals(act) || "sat".equals(act) || "satellites".equals(act);
+            return Json.obj("result", McpDev.location(ctx.context, act,
+                Json.str(a, "provider", ""), (int) Json.num(a, "ms", sat ? 3000 : 12000)));
+        }));
 
         reg.register(make(Specs.app_fg, a -> Json.obj("result",
             McpDev.foreground(ctx.context))));

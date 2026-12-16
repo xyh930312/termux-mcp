@@ -135,8 +135,7 @@ public final class SpecSlim {
         DESC.put("dev_set", "调硬件：volume 音量 / brightness 亮度 / torch 手电筒 / vibrate 振动。");
         DESC.put("sensor", "传感器：action=list 列表，action=read 按 name 或 type 读一次值。");
         DESC.put("clip", "剪贴板：action=set 写入 text；action=get 读（后台读不到会提示）。");
-        DESC.put("location", "定位：action=last 缓存 / once 现取；provider=gps|network。");
-        DESC.put("gnss", "卫星状态：总数、参与定位数、各星座分布与信噪比。");
+        DESC.put("location", "定位：action=last 缓存 / once 现取（provider=gps|network）/ gnss 卫星状态。");
         DESC.put("app_fg", "当前前台应用包名，需「使用情况访问」权限。");
         DESC.put("notify", "通知：action=list 读通知栏 / send 发一条 / cancel 撤回。");
         DESC.put("media", "媒体控制：action=play/pause/next/prev/stop/state。");
