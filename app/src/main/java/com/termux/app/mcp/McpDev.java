@@ -973,17 +973,26 @@ public final class McpDev {
                 if (got.get() == null) { got.set(status); latch.countDown(); }
             }
         };
+        final LocationListener kick = new LocationListener() {
+            public void onLocationChanged(Location l) {}
+            public void onStatusChanged(String p, int st, Bundle b) {}
+            public void onProviderEnabled(String p) {}
+            public void onProviderDisabled(String p) {}
+        };
         try {
             boolean ok;
             if (Build.VERSION.SDK_INT >= 30) ok = lm.registerGnssStatusCallback(cb, new Handler(Looper.getMainLooper()));
             else ok = lm.registerGnssStatusCallback(cb);
             if (!ok) return "注册 GNSS 回调失败：可能没有定位权限（先给 ACCESS_FINE_LOCATION）";
+            // 很多机型不主动推 GnssStatus：先发起一次 GPS 定位把 GNSS 引擎叫醒
+            try { lm.requestSingleUpdate(LocationManager.GPS_PROVIDER, kick, new Handler(Looper.getMainLooper())); } catch (Throwable ignored) {}
             try { latch.await(wait, TimeUnit.MILLISECONDS); } catch (InterruptedException ignored) {}
         } catch (SecurityException se) {
             throw new McpToolSpec.McpError(-32001, "没有定位权限：先给 ACCESS_FINE_LOCATION", "permission_denied");
         } catch (Throwable t) {
             throw new McpToolSpec.McpError(-32001, "读卫星状态失败: " + t, "failed");
         } finally {
+            try { lm.removeUpdates(kick); } catch (Throwable ignored) {}
             try { lm.unregisterGnssStatusCallback(cb); } catch (Throwable ignored) {}
         }
         GnssStatus s = got.get();
