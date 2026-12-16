@@ -22,6 +22,10 @@ public final class TermuxMcpServer {
         return server != null && server.isRunning();
     }
 
+    public static synchronized String getLastError() {
+        return lastError;
+    }
+
     public static long getStartedAt() {
         return startedAtMs;
     }

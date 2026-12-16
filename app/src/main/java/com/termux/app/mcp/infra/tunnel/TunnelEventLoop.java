@@ -236,13 +236,14 @@ final class TunnelEventLoop implements ProcessHost.Sink {
         if (healthFails < RetryPolicy.HEALTH_FAILS_TO_DEGRADE) return;
 
         healthFails = 0;
-        transit(TunnelState.DEGRADED, "本地 8765 不可达（MCP 服务没起来）");
-        // 关键：8765 不通是本地服务的问题，隧道本身是好的（QUIC 仍注册着）。
+        final int port = BridgePrefs.getPort(c);
+        transit(TunnelState.DEGRADED, "本地 " + port + " 不可达（MCP 服务没起来）");
+        // 关键：本地端口不通是本地服务的问题，隧道本身是好的（QUIC 仍注册着）。
         // 这里如果 killAsync 重启隧道，引擎会重新申请一条 quick tunnel，
         // 每次申请都吃一次出口 IP 配额 —— 连试几次就把配额打穿变成 429。
         // 正确做法：只把 MCP 服务拉起来，隧道原地不动。
         BridgeLog.w(BridgeLog.TUNNEL, "本地端口无人监听：只拉起 MCP 服务，隧道保持不动");
-        BridgePrefs.setLastError(c, "本地 8765 无响应，正在拉起 MCP 服务（隧道不动）");
+        BridgePrefs.setLastError(c, "本地 " + port + " 无响应，正在拉起 MCP 服务（隧道不动）");
         try {
             com.termux.app.mcp.server.TermuxMcpServer.restartMcpOnly(c);
         } catch (Throwable ignored) {

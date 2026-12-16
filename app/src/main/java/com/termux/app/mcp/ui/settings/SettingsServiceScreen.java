@@ -399,6 +399,12 @@ void fillCreds() {
         credList.addView(token);
         credList.addView(BridgeUi.divider(this, BridgeUi.LINE2, 14));
 
+        LinearLayout portRow = BridgeUi.row(this, IconView.Kind.SLIDERS, "监听端口", null,
+            String.valueOf(BridgePrefs.getPort(this)), BridgeUi.TX2, false);
+        portRow.setOnClickListener(v -> showPortDialog());
+        credList.addView(portRow);
+        credList.addView(BridgeUi.divider(this, BridgeUi.LINE2, 14));
+
         boolean lan = BridgePrefs.allowLan(this);
         LinearLayout lanRow = BridgeUi.row(this, IconView.Kind.WIFI, "局域网访问", null,
             lan ? localIp() + ":" + BridgePrefs.getPort(this) : "已关闭", lan ? BridgeUi.G2 : BridgeUi.TX3, false);
@@ -455,6 +461,68 @@ void fillCalls() {
         }
     }
 
+
+void showPortDialog() {
+        final int oldPort = BridgePrefs.getPort(this);
+        final EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_NUMBER);
+        input.setSingleLine(true);
+        input.setText(String.valueOf(oldPort));
+        input.setSelectAllOnFocus(true);
+        input.setTextColor(BridgeUi.TX);
+        input.setHintTextColor(BridgeUi.TX3);
+        FrameLayout box = new FrameLayout(this);
+        box.setPadding(dp(22), dp(8), dp(22), 0);
+        box.addView(input);
+
+        AlertDialog d = new AlertDialog.Builder(this)
+            .setTitle("监听端口（1024–65535）")
+            .setMessage("修改后 MCP 和公网隧道会自动重启，隧道地址会变。")
+            .setView(box)
+            .setPositiveButton("保存", null)
+            .setNegativeButton("取消", null)
+            .create();
+        d.setOnShowListener(w -> d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String raw = input.getText().toString().trim();
+            int newPort;
+            try {
+                newPort = Integer.parseInt(raw);
+            } catch (Throwable e) {
+                toast("端口必须是数字");
+                return;
+            }
+            if (newPort < 1024 || newPort > 65535) {
+                toast("端口范围 1024–65535");
+                return;
+            }
+            if (newPort == oldPort) {
+                d.dismiss();
+                return;
+            }
+            try (java.net.ServerSocket probe = new java.net.ServerSocket()) {
+                probe.setReuseAddress(true);
+                boolean lan = BridgePrefs.allowLan(this);
+                probe.bind(new java.net.InetSocketAddress(lan ? "0.0.0.0" : "127.0.0.1", newPort));
+            } catch (Throwable e) {
+                toast("端口不可用：" + e.getMessage());
+                return;
+            }
+            BridgePrefs.setPort(this, newPort);
+            TermuxMcpServer.restart(this);
+            if (!TermuxMcpServer.isRunning()) {
+                String err = TermuxMcpServer.getLastError();
+                BridgePrefs.setPort(this, oldPort);
+                TermuxMcpServer.restart(this);
+                refreshService();
+                toast("启动失败，已恢复 " + oldPort + "：" + err);
+                return;
+            }
+            d.dismiss();
+            refreshService();
+            toast("端口已改为 " + newPort + "，服务已重启");
+        }));
+        d.show();
+    }
 
 void confirmRegenerate() {
         new AlertDialog.Builder(this)

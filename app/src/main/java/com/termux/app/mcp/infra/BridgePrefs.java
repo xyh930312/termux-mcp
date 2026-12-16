@@ -22,6 +22,12 @@ public final class BridgePrefs {
         return sp(c).getInt("port", 8765);
     }
 
+    /** 端口范围 1024–65535（非 root 无法监听特权端口）。 */
+    public static void setPort(Context c, int port) {
+        if (port < 1024 || port > 65535) return;
+        sp(c).edit().putInt("port", port).apply();
+    }
+
     public static boolean allowLan(Context c) {
         return sp(c).getBoolean("allow_lan", true);
     }
