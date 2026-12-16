@@ -171,7 +171,7 @@ public class HttpMcpServerTest {
         assertEquals("termux-mcp", map(res.get("serverInfo")).get("name"));
         Map<String, Object> caps = map(res.get("capabilities"));
         Map<String, Object> tools = map(caps.get("tools"));
-        assertEquals(Boolean.FALSE, tools.get("listChanged"));
+        assertEquals(Boolean.TRUE, tools.get("listChanged"));
     }
 
     @Test
@@ -344,5 +344,18 @@ public class HttpMcpServerTest {
                 }
             }
         }
+    }
+
+    @Test
+    public void resourcesAndPrompts_listReturnEmptyArrays() throws Exception {
+        Resp r1 = rpc("resources/list", "{}");
+        assertEquals(200, r1.code);
+        Map<String, Object> res1 = map(map(Json.parse(r1.body)).get("result"));
+        assertTrue(((List<?>) res1.get("resources")).isEmpty());
+
+        Resp r2 = rpc("prompts/list", "{}");
+        assertEquals(200, r2.code);
+        Map<String, Object> res2 = map(map(Json.parse(r2.body)).get("result"));
+        assertTrue(((List<?>) res2.get("prompts")).isEmpty());
     }
 }

@@ -41,7 +41,8 @@ termux-shared/src/main/java/com/termux/shared/mcp/
 ## 协议
 
 - 单路径 `POST /mcp`，Bearer token 鉴权，CORS 全开
-- 协议版本 `2025-06-18`，能力只有 `tools`
+- 协议版本 `2025-06-18`，能力：`tools`（支持 `notifications/tools/list_changed`）、`resources`、`prompts`
+- `GET /mcp` + `Accept: text/event-stream` 可订阅工具列表变更通知；带 `_meta.progressToken` 的 `tools/call` 通过 SSE 推送 `notifications/progress`
 - `Connection: close`，每请求一个 TCP；并发上限 32，超了返回 503
 - 工具返回纯文本，包在 `content[0].text`
 

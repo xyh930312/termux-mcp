@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -52,6 +53,7 @@ public final class HttpMcpServer {
     private final java.util.concurrent.atomic.AtomicLong lastAuthWarn =
         new java.util.concurrent.atomic.AtomicLong(0);
     private volatile long startedAt;
+    private final CopyOnWriteArrayList<SseClient> sseClients = new CopyOnWriteArrayList<>();
 
     public HttpMcpServer(String bindAddress, int port, String token,
                          McpToolSpec.Host host, Log log) {
@@ -68,7 +70,19 @@ public final class HttpMcpServer {
 
     /** 热替换工具宿主：改「允许高危命令」这类开关时不必重启监听，隧道也不会断。 */
     public void setHost(McpToolSpec.Host host) {
-        if (host != null) this.host = host;
+        if (host != null) {
+            this.host = host;
+            notifyToolsChanged();
+        }
+    }
+
+    /** 向所有已连接的 SSE 客户端广播 tools/list_changed。 */
+    public void notifyToolsChanged() {
+        broadcast("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}");
+    }
+
+    private void broadcast(String json) {
+        for (SseClient c : sseClients) c.send(json);
     }
 
     public long getStartedAt() {
@@ -209,6 +223,14 @@ public final class HttpMcpServer {
                     }
                     writeJson(out, 200, Json.obj("ok", true, "requests", requests.get(),
                         "failures", failures.get(), "authRejects", authRejects.get()));
+                } else if ((path.equals("/mcp") || path.startsWith("/mcp?"))
+                    && headers.getOrDefault("accept", "").toLowerCase(Locale.ROOT).contains("text/event-stream")) {
+                    if (!authorized(headers.get("authorization"))) {
+                        failures.incrementAndGet();
+                        writeJson(out, 401, errorBody(null, -32001, "unauthorized", "unauthorized"));
+                        return;
+                    }
+                    serveSse(socket, in, out, headers.get("mcp-session-id"));
                 } else {
                     logger.log("warn", "拒绝 GET " + path + "：只接受 POST /mcp");
                     writeJson(out, 405, errorBody(null, -32600, "只接受 POST /mcp"));
@@ -288,9 +310,21 @@ public final class HttpMcpServer {
             }
 
             String sessionId = headers.get("mcp-session-id");
+            Map<String, Object> rpcParams = Json.asObject(req.get("params"));
+            boolean wantsSse = headers.getOrDefault("accept", "").toLowerCase(Locale.ROOT)
+                .contains("text/event-stream");
+            Object progressToken = null;
+            if (wantsSse && "tools/call".equals(rpcMethod)) {
+                Object meta = rpcParams.get("_meta");
+                if (meta instanceof Map) progressToken = ((Map<?, ?>) meta).get("progressToken");
+            }
+            if (wantsSse && progressToken != null) {
+                serveToolCallSse(out, id, rpcParams, sessionId, progressToken);
+                return;
+            }
             String result;
             try {
-                result = dispatch(rpcMethod, Json.asObject(req.get("params")), sessionId);
+                result = dispatch(rpcMethod, rpcParams, sessionId);
             } catch (McpToolSpec.McpError e) {
                 failures.incrementAndGet();
                 logger.log(e.code == -32601 ? "warn" : "error",
@@ -324,32 +358,140 @@ public final class HttpMcpServer {
             case "initialize":
                 return Json.obj(
                     "protocolVersion", PROTOCOL_VERSION,
-                    "capabilities", new Json.Raw(Json.obj("tools", new Json.Raw(Json.obj("listChanged", false)))),
+                    "capabilities", new Json.Raw(Json.obj(
+                        "tools", new Json.Raw(Json.obj("listChanged", true)),
+                        "resources", new Json.Raw(Json.obj("listChanged", false)),
+                        "prompts", new Json.Raw(Json.obj("listChanged", false)))),
                     "serverInfo", new Json.Raw(Json.obj("name", "termux-mcp", "version", "1.0")),
                     "instructions", "在手机上执行命令和文件操作。先 fs_list 看清目录再动手。");
             case "ping":
                 return "{}";
             case "tools/list":
                 return toolsList();
-            case "tools/call": {
-                String name = Json.str(params, "name", "");
-                Map<String, Object> args = Json.asObject(params.get("arguments"));
-                long t0 = System.currentTimeMillis();
-                boolean ok = false;
-                logger.callBegin(name, sessionId);
-                try {
-                    String text = host.callTool(name, args);
-                    ok = true;
-                    RecentCalls.record(name, System.currentTimeMillis() - t0);
-                    return Json.obj("content", new Json.Raw(
-                        Json.arr(new Json.Raw(Json.obj("type", "text", "text", text)))));
-                } finally {
-                    // 成功、失败、未知工具都在这里落唯一一条；ok 为 false 时标 FAIL
-                    logger.callEnd(ok, System.currentTimeMillis() - t0);
-                }
-            }
+            case "tools/call":
+                return runTool(Json.str(params, "name", ""), Json.asObject(params.get("arguments")),
+                    sessionId, null);
+            case "resources/list":
+                return Json.obj("resources", new Json.Raw("[]"));
+            case "resources/templates/list":
+                return Json.obj("resourceTemplates", new Json.Raw("[]"));
+            case "resources/read":
+                throw new McpToolSpec.McpError(-32602, "没有可读取的资源: "
+                    + Json.str(params, "uri", ""), "not_found");
+            case "prompts/list":
+                return Json.obj("prompts", new Json.Raw("[]"));
+            case "prompts/get":
+                throw new McpToolSpec.McpError(-32602, "没有这个提示词: "
+                    + Json.str(params, "name", ""), "not_found");
             default:
                 throw new McpToolSpec.McpError(-32601, "未知方法: " + method);
+        }
+    }
+
+    private interface ProgressSink {
+        void progress(int current, int total);
+    }
+
+    private String runTool(String name, Map<String, Object> args, String sessionId,
+                           ProgressSink sink) throws McpToolSpec.McpError {
+        long t0 = System.currentTimeMillis();
+        boolean ok = false;
+        logger.callBegin(name, sessionId);
+        if (sink != null) sink.progress(0, 1);
+        try {
+            String text = host.callTool(name, args);
+            ok = true;
+            RecentCalls.record(name, System.currentTimeMillis() - t0);
+            if (sink != null) sink.progress(1, 1);
+            return Json.obj("content", new Json.Raw(
+                Json.arr(new Json.Raw(Json.obj("type", "text", "text", text)))));
+        } finally {
+            // 成功、失败、未知工具都在这里落唯一一条；ok 为 false 时标 FAIL
+            logger.callEnd(ok, System.currentTimeMillis() - t0);
+        }
+    }
+
+    // ------------------------------------------------------------ SSE 通知
+
+    private static final class SseClient {
+        final OutputStream out;
+        final String sessionId;
+        volatile boolean open = true;
+        SseClient(OutputStream out, String sessionId) { this.out = out; this.sessionId = sessionId; }
+        synchronized void send(String json) {
+            if (!open) return;
+            try {
+                out.write(("event: message\ndata: " + json + "\n\n")
+                    .getBytes(StandardCharsets.UTF_8));
+                out.flush();
+            } catch (IOException e) {
+                open = false;
+            }
+        }
+    }
+
+    private void writeSseHead(OutputStream out, String sessionId) throws IOException {
+        String head = "HTTP/1.1 200 OK\r\n"
+            + "Content-Type: text/event-stream; charset=utf-8\r\n"
+            + "Cache-Control: no-cache\r\n"
+            + "Connection: close\r\n"
+            + "Access-Control-Allow-Origin: *\r\n"
+            + "Access-Control-Allow-Headers: Authorization, Content-Type, Mcp-Session-Id\r\n"
+            + "Access-Control-Allow-Methods: POST, GET, OPTIONS\r\n"
+            + (sessionId == null ? "" : "Mcp-Session-Id: " + sessionId + "\r\n")
+            + "\r\n";
+        out.write(head.getBytes(StandardCharsets.UTF_8));
+        out.flush();
+    }
+
+    /** GET /mcp 的长连接事件流：发 tools/list_changed 等服务端通知。 */
+    private void serveSse(Socket socket, InputStream in, OutputStream out, String sessionId)
+        throws IOException {
+        writeSseHead(out, sessionId);
+        out.write(": connected\n\n".getBytes(StandardCharsets.UTF_8));
+        out.flush();
+        SseClient client = new SseClient(out, sessionId);
+        sseClients.add(client);
+        try {
+            socket.setSoTimeout(1000);
+            byte[] buf = new byte[256];
+            while (running && client.open) {
+                try {
+                    int n = in.read(buf);
+                    if (n < 0) break;
+                } catch (java.net.SocketTimeoutException ignored) {
+                    // 保持连接，继续等通知或断开
+                }
+            }
+        } finally {
+            client.open = false;
+            sseClients.remove(client);
+        }
+    }
+
+    /** 带 progressToken 的 tools/call：用 SSE 先发进度再发最终结果。 */
+    private void serveToolCallSse(OutputStream out, Object id, Map<String, Object> params,
+                                  String sessionId, final Object progressToken) throws IOException {
+        writeSseHead(out, sessionId);
+        SseClient client = new SseClient(out, sessionId);
+        ProgressSink sink = (current, total) -> client.send(Json.obj(
+            "jsonrpc", "2.0", "method", "notifications/progress",
+            "params", new Json.Raw(Json.obj("progressToken", progressToken,
+                "progress", current, "total", total))));
+        String name = Json.str(params, "name", "");
+        Map<String, Object> args = Json.asObject(params.get("arguments"));
+        try {
+            String result = runTool(name, args, sessionId, sink);
+            client.send(Json.obj("jsonrpc", "2.0", "id", id, "result", new Json.Raw(result)));
+        } catch (McpToolSpec.McpError e) {
+            failures.incrementAndGet();
+            logger.log(e.code == -32601 ? "warn" : "error",
+                "SSE RPC tools/call 失败 [" + e.code + "]: " + e.getMessage());
+            client.send(errorBody(id, e.code, e.getMessage(), e.kindOrDefault()));
+        } catch (Throwable e) {
+            failures.incrementAndGet();
+            logger.log("error", "SSE RPC tools/call 抛异常: " + e);
+            client.send(errorBody(id, -32000, String.valueOf(e)));
         }
     }
 
