@@ -69,62 +69,70 @@ public final class BleSecurity {
     @SuppressLint("MissingPermission")
     public String sdp(String addr) {
         mgr.ensure(null);
-        if (mgr.adapter== null) return "没有蓝牙适配器";
+        if (mgr.adapter == null) return "没有蓝牙适配器";
         if (!mgr.hasPerms()) return "缺权限：" + mgr.grantedState() + "；先 ble_grant";
         if (addr == null || addr.trim().isEmpty()) return "addr 不能为空";
+        final String want = addr.trim().toUpperCase(Locale.ROOT);
         BluetoothDevice d;
         try {
-            d = mgr.adapter.getRemoteDevice(addr.trim().toUpperCase(Locale.ROOT));
+            d = mgr.adapter.getRemoteDevice(want);
         } catch (Throwable e) {
             return "地址不对: " + e;
         }
-        mgr.sdpUuids= null;
-        mgr.sdpLatch= new CountDownLatch(1);
-        if (mgr.sdpRx== null) {
-            mgr.sdpRx= new BroadcastReceiver() {
-                @Override
-                @SuppressWarnings("unchecked")
-                public void onReceive(Context c, Intent i) {
-                    try {
-                        ParcelUuid[] us = (ParcelUuid[]) i.getParcelableArrayExtra(BluetoothDevice.EXTRA_UUID);
-                        if (us != null) {
-                            List<ParcelUuid> list = new ArrayList<>();
-                            for (ParcelUuid p : us) list.add(p);
-                            mgr.sdpUuids= list;
-                        }
-                    } catch (Throwable ignored) {
+        final CountDownLatch latch = new CountDownLatch(1);
+        final List<ParcelUuid>[] holder = new List[1];
+        final BroadcastReceiver rx = new BroadcastReceiver() {
+            @Override
+            @SuppressWarnings("unchecked")
+            public void onReceive(Context c, Intent i) {
+                try {
+                    BluetoothDevice dev = i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+                    if (dev != null && dev.getAddress() != null
+                        && !want.equals(dev.getAddress().toUpperCase(Locale.ROOT))) return;
+                    ParcelUuid[] us = (ParcelUuid[]) i.getParcelableArrayExtra(BluetoothDevice.EXTRA_UUID);
+                    if (us != null) {
+                        List<ParcelUuid> list = new ArrayList<>();
+                        for (ParcelUuid p : us) if (p != null) list.add(p);
+                        holder[0] = list;
                     }
-                    if (mgr.sdpLatch != null) mgr.sdpLatch.countDown();
+                } catch (Throwable ignored) {
                 }
-            };
-            try {
-                IntentFilter f = new IntentFilter(BluetoothDevice.ACTION_UUID);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    mgr.app.registerReceiver(mgr.sdpRx, f, Context.RECEIVER_EXPORTED);
-                } else {
-                    mgr.app.registerReceiver(mgr.sdpRx, f);
-                }
-            } catch (Throwable e) {
-                return "注册 SDP 接收器失败: " + e;
+                latch.countDown();
             }
-        }
-        boolean started = d.fetchUuidsWithSdp();
-        if (!started) {
-            ParcelUuid[] cached = d.getUuids();
-            if (cached == null || cached.length == 0) return "fetchUuidsWithSdp 未能启动，且没有缓存 UUID";
-            StringBuilder sb = new StringBuilder("SDP 未启动，返回缓存 ").append(cached.length).append(" 个：");
-            for (ParcelUuid p : cached) sb.append("\n  ").append(sdpName(p.getUuid()));
-            return sb.toString();
+        };
+        try {
+            IntentFilter f = new IntentFilter(BluetoothDevice.ACTION_UUID);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                mgr.app.registerReceiver(rx, f, Context.RECEIVER_EXPORTED);
+            } else {
+                mgr.app.registerReceiver(rx, f);
+            }
+        } catch (Throwable e) {
+            return "注册 SDP 接收器失败: " + e;
         }
         try {
-            if (!mgr.sdpLatch.await(8, TimeUnit.SECONDS)) return "SDP 超时（8s 没回）";
-        } catch (InterruptedException ignored) {
+            boolean started = d.fetchUuidsWithSdp();
+            if (!started) {
+                ParcelUuid[] cached = d.getUuids();
+                if (cached == null || cached.length == 0) return "fetchUuidsWithSdp 未能启动，且没有缓存 UUID";
+                StringBuilder sb = new StringBuilder("SDP 未启动，返回缓存 ").append(cached.length).append(" 个：");
+                for (ParcelUuid p : cached) sb.append("\n  ").append(sdpName(p.getUuid()));
+                return sb.toString();
+            }
+            try {
+                if (!latch.await(8, TimeUnit.SECONDS)) return "SDP 超时（8s 没回）";
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+                return "SDP 等待被中断";
+            }
+            List<ParcelUuid> us = holder[0];
+            if (us == null || us.isEmpty()) return "SDP 回来了，但这台设备没有暴露服务（或已配对缓存为空）";
+            StringBuilder sb = new StringBuilder("SDP 共 ").append(us.size()).append(" 个服务：");
+            for (ParcelUuid p : us) sb.append("\n  ").append(sdpName(p.getUuid()));
+            return sb.toString();
+        } finally {
+            try { mgr.app.unregisterReceiver(rx); } catch (Throwable ignored) {}
         }
-        List<ParcelUuid> us = mgr.sdpUuids;
-        if (us == null || us.isEmpty()) return "SDP 回来了，但这台设备没有暴露服务（或已配对缓存为空）";
-        StringBuilder sb = new StringBuilder("SDP 共 ").append(us.size()).append(" 个服务：");
-        for (ParcelUuid p : us) sb.append("\n  ").append(sdpName(p.getUuid()));
-        return sb.toString();
     }
 
     private String sdpName(UUID u) {

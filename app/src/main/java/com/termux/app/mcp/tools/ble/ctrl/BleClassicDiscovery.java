@@ -24,6 +24,10 @@ final class BleClassicDiscovery {
             synchronized (mgr.LOCK) {
                 mgr.CLASSIC.clear();
             }
+            if (mgr.discRx != null) {
+                try { mgr.app.unregisterReceiver(mgr.discRx); } catch (Throwable ignored) {}
+                mgr.discRx = null;
+            }
             if (mgr.discRx== null) {
                 mgr.discRx= new android.content.BroadcastReceiver() {
                     @Override
@@ -50,7 +54,11 @@ final class BleClassicDiscovery {
             } catch (Throwable ignored) {
             }
             boolean ok = mgr.adapter.startDiscovery();
-            if (!ok) return "startDiscovery 返回 false（可能正在发现中）";
+            if (!ok) {
+                try { mgr.app.unregisterReceiver(mgr.discRx); } catch (Throwable ignored) {}
+                mgr.discRx = null;
+                return "startDiscovery 返回 false（可能正在发现中）";
+            }
             mgr.discovering= true;
             mgr.log("开始经典蓝牙发现");
             return "开始经典蓝牙发现，约 12 秒后自动结束；action=cancel 提前停";
@@ -86,6 +94,7 @@ final class BleClassicDiscovery {
             if (mgr.discRx != null && mgr.app != null) mgr.app.unregisterReceiver(mgr.discRx);
         } catch (Throwable ignored) {
         }
+        mgr.discRx = null;
         StringBuilder sb = new StringBuilder();
         synchronized (mgr.LOCK) {
             sb.append("经典蓝牙共 ").append(mgr.CLASSIC.size()).append(" 个：\n");

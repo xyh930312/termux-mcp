@@ -34,6 +34,7 @@ public final class ShellSession {
         byte[] buf = new byte[4096];
         int code = -1;
         boolean seen = false;
+        boolean dead = false;
         final int max = ShellSessions.MAX_OUTPUT;
         final int hardCap = max * 2;
         while (System.currentTimeMillis() < deadline) {
@@ -62,6 +63,18 @@ public final class ShellSession {
                 seen = true;
                 break;
             }
+            if (!process.isAlive()) {
+                // 命令把 shell 退出了（如 exit）或进程异常终止：不再傻等到超时
+                dead = true;
+                try {
+                    while (stdout.available() > 0) {
+                        int n = stdout.read(buf);
+                        if (n <= 0) break;
+                        buffer.append(new String(buf, 0, n, StandardCharsets.UTF_8));
+                    }
+                } catch (Throwable ignored) {}
+                break;
+            }
             try { Thread.sleep(10); } catch (InterruptedException e) { break; }
         }
         lastUsed = System.currentTimeMillis();
@@ -73,6 +86,11 @@ public final class ShellSession {
                 return new ShellResult(-1, "…（前段已丢弃，仅保留尾部 "
                     + (max / 1024) + "K 字符）\n"
                     + pending.substring(pending.length() - max), true);
+            }
+            if (dead) {
+                int exit = -1;
+                try { exit = process.exitValue(); } catch (Throwable ignored) {}
+                return new ShellResult(exit, pending, false);
             }
             return new ShellResult(124, pending + "\n[会话等待超时 " + timeoutMs + "ms]", false);
         }

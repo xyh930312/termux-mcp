@@ -23,7 +23,8 @@ public final class BlePairing {
 
     public String adapterInfo() {
         mgr.ensure(null);
-        if (mgr.adapter== null) return "这台设备没有蓝牙适配器";
+        if (mgr.adapter == null) return "这台设备没有蓝牙适配器";
+        if (!mgr.hasPerms()) return "缺权限：" + mgr.grantedState() + "；先 ble_grant";
         StringBuilder sb = new StringBuilder();
         try {
             sb.append("name: ").append(mgr.adapter.getName()).append('\n');
@@ -124,8 +125,9 @@ public final class BlePairing {
     @SuppressLint("MissingPermission")
     public String unbond(String addr) {
         mgr.ensure(null);
-        if (mgr.adapter== null) return "没有蓝牙适配器";
+        if (mgr.adapter == null) return "没有蓝牙适配器";
         if (addr == null || addr.trim().isEmpty()) return "addr 不能为空";
+        if (!mgr.hasPerms()) return "缺权限：" + mgr.grantedState() + "；先 ble_grant";
         if (!mgr.adapter.isEnabled()) return "蓝牙没开";
         try {
             BluetoothDevice d = mgr.adapter.getRemoteDevice(addr.trim());

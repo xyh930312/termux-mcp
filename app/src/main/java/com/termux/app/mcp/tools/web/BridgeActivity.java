@@ -8,6 +8,7 @@ import android.os.Bundle;
 import android.webkit.ValueCallback;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.ArrayDeque;
 
 
 /**
@@ -24,13 +25,21 @@ public class BridgeActivity extends Activity {
     private static final int REQ_FILE = 1001;
     private static final int REQ_PERM = 1002;
 
-    /** WebView 的回调只能收一次，收完必须置空。 */
-    private static volatile ValueCallback<Uri[]> fileCallback;
+    /** WebView 的文件回调队列：多窗口各发一次选择器，按后进先出交还，避免互相覆盖。 */
+    private static final ArrayDeque<ValueCallback<Uri[]>> FILE_CALLBACKS = new ArrayDeque<>();
     /** 最近一次权限申请结果，给 web_grant 读。 */
     public static volatile String lastPermissionResult = "(还没申请过)";
 
-    public static void setFileCallback(ValueCallback<Uri[]> cb) {
-        fileCallback = cb;
+    public static synchronized void setFileCallback(ValueCallback<Uri[]> cb) {
+        if (cb == null) {
+            if (!FILE_CALLBACKS.isEmpty()) FILE_CALLBACKS.pollLast();
+        } else {
+            FILE_CALLBACKS.addLast(cb);
+        }
+    }
+
+    private static synchronized ValueCallback<Uri[]> takeFileCallback() {
+        return FILE_CALLBACKS.pollLast();
     }
 
     @Override
@@ -119,8 +128,7 @@ public class BridgeActivity extends Activity {
     protected void onActivityResult(int req, int result, Intent data) {
         super.onActivityResult(req, result, data);
         if (req == REQ_FILE) {
-            ValueCallback<Uri[]> cb = fileCallback;
-            fileCallback = null;
+            ValueCallback<Uri[]> cb = takeFileCallback();
             Uri[] out = null;
             if (result == RESULT_OK && data != null) {
                 if (data.getClipData() != null) {
@@ -162,9 +170,9 @@ public class BridgeActivity extends Activity {
     }
 
     private void failFile() {
-        ValueCallback<Uri[]> cb = fileCallback;
-        if (cb != null) {
-            fileCallback = null;
+        while (true) {
+            ValueCallback<Uri[]> cb = takeFileCallback();
+            if (cb == null) break;
             try {
                 cb.onReceiveValue(null);
             } catch (Throwable ignored) {

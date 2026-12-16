@@ -52,21 +52,37 @@ final class BleGattOps {
 
     @SuppressLint("MissingPermission")
     private String writeOnce(BluetoothGatt g, BluetoothGattCharacteristic c, byte[] data, boolean noResp) {
-        m.beginOp("write");
+        if (!noResp) m.beginOp("write");
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 int type = noResp ? BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
                     : BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT;
                 int r = g.writeCharacteristic(c, data, type);
-                if (r != BluetoothGatt.GATT_SUCCESS) return "writeCharacteristic 返回 " + r;
+                if (r != BluetoothGatt.GATT_SUCCESS) {
+                    if (!noResp) m.endOp("write");
+                    return "writeCharacteristic 返回 " + r;
+                }
             } else {
                 c.setWriteType(noResp ? BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
                     : BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT);
                 c.setValue(data);
-                if (!g.writeCharacteristic(c)) return "writeCharacteristic 返回 false";
+                if (!g.writeCharacteristic(c)) {
+                    if (!noResp) m.endOp("write");
+                    return "writeCharacteristic 返回 false";
+                }
             }
-            if (!noResp && !m.opLatch.await(5, TimeUnit.SECONDS)) return "写超时";
+            if (!noResp) {
+                if (!m.opLatch.await(5, TimeUnit.SECONDS)) {
+                    m.endOp("write");
+                    return "写超时";
+                }
+                if (m.lastStatus != 0) {
+                    m.endOp("write");
+                    return "写失败 status=" + m.lastStatus;
+                }
+            }
         } catch (Throwable e) {
+            if (!noResp) m.endOp("write");
             return "写异常: " + e;
         }
         return null;

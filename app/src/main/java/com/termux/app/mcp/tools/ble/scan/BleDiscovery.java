@@ -28,8 +28,8 @@ public final class BleDiscovery {
     public String watch(boolean on) {
         mgr.ensure(null);
         if (mgr.adapter== null) return "没有蓝牙适配器";
-        if (!mgr.adapter.isEnabled()) return "蓝牙没开";
         if (!mgr.hasPerms()) return "缺权限：" + mgr.grantedState() + "；先 ble_grant";
+        if (!mgr.adapter.isEnabled()) return "蓝牙没开";
         if (mgr.scanner== null) return "拿不到 BLE 扫描器";
         if (on) {
             if (mgr.watching) return "已经在收集广播";

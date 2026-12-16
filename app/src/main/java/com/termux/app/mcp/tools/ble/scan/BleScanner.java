@@ -41,8 +41,8 @@ public final class BleScanner {
     public String scanStart() {
         mgr.ensure(null);
         if (mgr.adapter== null) return "这台设备没有 BLE 适配器";
-        if (!mgr.adapter.isEnabled()) return "蓝牙没开，先打开蓝牙";
         if (!mgr.hasPerms()) return "缺权限：" + mgr.grantedState() + "；先 ble_grant";
+        if (!mgr.adapter.isEnabled()) return "蓝牙没开，先打开蓝牙";
         if (mgr.scanner== null) return "拿不到 BLE 扫描器";
         if (mgr.scanning) return "已经在扫描";
         synchronized (mgr.LOCK) {

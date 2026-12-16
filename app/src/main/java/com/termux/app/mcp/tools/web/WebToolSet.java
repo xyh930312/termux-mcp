@@ -151,13 +151,14 @@ public final class WebToolSet extends ToolSet {
         return new Tool() {
             public McpToolSpec spec() { return s; }
             public String call(Map<String,Object> a) throws McpToolSpec.McpError {
-                // 多窗口：调用前先把状态切到目标窗口，后面的逻辑完全不用感知 id
-                WebOverlayManager.get().select(Json.str(a, "id", ""));
-                try {
-                    return call.run(a);
-                } finally {
-                    // 调用完把静态状态写回窗口对象，否则新窗口在表里还是空的
-                    WebOverlayManager.get().checkpoint();
+                // 多窗口：select → call → checkpoint 必须原子，避免多条 MCP 连接交叉切换窗口状态
+                synchronized (WebOverlayManager.get()) {
+                    WebOverlayManager.get().select(Json.str(a, "id", ""));
+                    try {
+                        return call.run(a);
+                    } finally {
+                        WebOverlayManager.get().checkpoint();
+                    }
                 }
             }
         };

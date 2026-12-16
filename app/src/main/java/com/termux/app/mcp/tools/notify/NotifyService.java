@@ -48,7 +48,14 @@ public final class NotifyService extends NotificationListenerService {
 
     static StatusBarNotification[] active() {
         NotifyService s = inst;
-        return s == null ? null : s.getActiveNotifications();
+        if (s == null) return null;
+        try {
+            return s.getActiveNotifications();
+        } catch (SecurityException e) {
+            return null;
+        } catch (Throwable e) {
+            return null;
+        }
     }
 
     /** 是否已经在系统设置里授权了通知读取。 */
