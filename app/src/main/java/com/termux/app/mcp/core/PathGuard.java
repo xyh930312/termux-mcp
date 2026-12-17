@@ -24,13 +24,23 @@ final class PathGuard {
 
     static void checkRoot(List<String> roots, File f) throws McpToolSpec.McpError {
         if (roots == null || roots.isEmpty()) return;
-        String real = canonical(f.getPath());
-        for (String r : roots) {
-            String rr = canonical(r);
-            if (real.equals(rr) || real.startsWith(rr.endsWith("/") ? rr : rr + "/")) return;
-        }
+        if (within(roots, canonical(f.getPath()))) return;
         throw new McpToolSpec.McpError(-32001, "路径越界: " + TermuxEnv.pretty(f.getPath())
             + "\n允许的范围: " + android.text.TextUtils.join("、", roots), "out_of_root");
+    }
+
+    /**
+     * 判断规范路径是否落在白名单内。供遍历类工具（fs_find 跟随软链时）逐节点校验，
+     * 与 checkRoot 共用同一份判断，避免两处口径不一致。
+     */
+    static boolean within(List<String> roots, String realPath) {
+        if (roots == null || roots.isEmpty()) return true;
+        if (realPath == null) return false;
+        for (String r : roots) {
+            String rr = canonical(r);
+            if (realPath.equals(rr) || realPath.startsWith(rr.endsWith("/") ? rr : rr + "/")) return true;
+        }
+        return false;
     }
 
     static String canonical(String p) {

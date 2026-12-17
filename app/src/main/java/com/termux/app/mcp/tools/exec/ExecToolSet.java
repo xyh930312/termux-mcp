@@ -52,7 +52,7 @@ public final class ExecToolSet extends ToolSet {
         ctx.checkDangerous(cmd);
         String name = Json.str(args, "name", "");
         try {
-            JobManager.Job job = JobManager.start(cmd, name);
+            JobManager.Job job = deps.jobs().start(cmd, name);
             BridgeLog.detail("job=" + job.id + " · " + cmd);
             return Json.obj("job_id", job.id, "state", "running", "cmd", cmd,
                 "tip", "job_log 用 next_offset 增量取输出；job_list 看状态；job_kill 结束");

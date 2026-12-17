@@ -13,7 +13,7 @@ import com.termux.shared.mcp.Json;
  * 经典发现 / SPP / 外设广播 / GATT 服务端 / PHY）。
  *
  * <p>合并只动入口：底层 BleManager 方法原样调用，参数默认值与合并前逐一对应。
- * 状态仍由 BleManager 的静态字段持有，本类只做「声明 + 路由」。</p>
+ * 状态由 ToolDependencies.ble() 持有的 BleManager 实例管理，本类只做「声明 + 路由」。</p>
  */
 public final class BleToolSet extends ToolSet {
 

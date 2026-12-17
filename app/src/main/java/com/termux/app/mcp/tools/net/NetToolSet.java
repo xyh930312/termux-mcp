@@ -133,7 +133,7 @@ public final class NetToolSet extends ToolSet {
         String lower = out.getName().toLowerCase();
         try {
             if (lower.endsWith(".zip")) {
-                ctx.zipTree(src, out);
+                ctx.zipTree(src, out, ctx.roots);
             } else if (lower.endsWith(".tar.gz") || lower.endsWith(".tgz") || lower.endsWith(".tar")) {
                 String flag = lower.endsWith(".tar") ? "-cf" : "-czf";
                 File base = src.getAbsoluteFile().getParentFile();

@@ -58,11 +58,22 @@ public final class HttpMcpServer {
     private volatile long startedAt;
     private final CopyOnWriteArrayList<SseClient> sseClients = new CopyOnWriteArrayList<>();
     /** 广播可能从 UI 主线程触发（工具开关），写 socket 必须挪到后台线程，避免 NetworkOnMainThreadException。 */
-    private final ExecutorService sseBroadcaster = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "mcp-sse-broadcast");
-        t.setDaemon(true);
-        return t;
-    });
+    private ExecutorService sseBroadcaster;
+
+    /**
+     * 懒创建广播线程池：stop() 会关闭它，restart（stop→start）时必须能重建，
+     * 否则热重启后 notifyToolsChanged 会被静默丢弃。
+     */
+    private synchronized ExecutorService broadcaster() {
+        if (sseBroadcaster == null || sseBroadcaster.isShutdown()) {
+            sseBroadcaster = Executors.newSingleThreadExecutor(r -> {
+                Thread t = new Thread(r, "mcp-sse-broadcast");
+                t.setDaemon(true);
+                return t;
+            });
+        }
+        return sseBroadcaster;
+    }
 
     public HttpMcpServer(String bindAddress, int port, String token,
                          McpToolSpec.Host host, Log log) {
@@ -87,9 +98,11 @@ public final class HttpMcpServer {
 
     /** 向所有已连接的 SSE 客户端广播 tools/list_changed（异步，任意线程可调用）。 */
     public void notifyToolsChanged() {
+        // 服务已停或没有订阅者时不必建线程池/发广播；避免 stop 后的空 daemon 线程
+        if (!running || sseClients.isEmpty()) return;
         final String msg = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}";
         try {
-            sseBroadcaster.execute(() -> broadcast(msg));
+            broadcaster().execute(() -> broadcast(msg));
         } catch (RejectedExecutionException ignored) {
         }
     }
@@ -135,6 +148,16 @@ public final class HttpMcpServer {
         } catch (IOException ignored) {
         }
         serverSocket = null;
+        // 关闭所有 SSE 长连接：置 open=false 并关输出流，客户端立刻断开；
+        // serveSse 的读循环设了 1 秒 soTimeout，最迟 1 秒内发现 running=false 后退出。
+        for (SseClient c : sseClients) c.close();
+        sseClients.clear();
+        // 关掉广播线程：stop 后不该再有推送任务；下次 start 时 broadcaster() 会重建。
+        ExecutorService bc = sseBroadcaster;
+        if (bc != null) {
+            bc.shutdownNow();
+            sseBroadcaster = null;
+        }
         logger.log("info", "stopped");
     }
 
@@ -429,8 +452,15 @@ public final class HttpMcpServer {
     private static final class SseClient {
         final OutputStream out;
         final String sessionId;
+        /** 长连接持有的 socket，close 时一并关闭以立即唤醒 in.read()；短连接为 null。 */
+        final Socket socket;
         volatile boolean open = true;
-        SseClient(OutputStream out, String sessionId) { this.out = out; this.sessionId = sessionId; }
+        SseClient(OutputStream out, String sessionId) { this(out, sessionId, null); }
+        SseClient(OutputStream out, String sessionId, Socket socket) {
+            this.out = out;
+            this.sessionId = sessionId;
+            this.socket = socket;
+        }
         synchronized void send(String json) {
             if (!open) return;
             try {
@@ -439,6 +469,17 @@ public final class HttpMcpServer {
                 out.flush();
             } catch (IOException e) {
                 open = false;
+            }
+        }
+
+        /** 服务端主动关闭：置 open=false 并关 socket（唤醒读线程），兜底再关输出流。 */
+        synchronized void close() {
+            if (!open) return;
+            open = false;
+            if (socket != null) {
+                try { socket.close(); } catch (IOException ignored) {}
+            } else {
+                try { out.close(); } catch (IOException ignored) {}
             }
         }
     }
@@ -463,7 +504,7 @@ public final class HttpMcpServer {
         writeSseHead(out, sessionId);
         out.write(": connected\n\n".getBytes(StandardCharsets.UTF_8));
         out.flush();
-        SseClient client = new SseClient(out, sessionId);
+        SseClient client = new SseClient(out, sessionId, socket);
         sseClients.add(client);
         try {
             socket.setSoTimeout(1000);
@@ -474,6 +515,10 @@ public final class HttpMcpServer {
                     if (n < 0) break;
                 } catch (java.net.SocketTimeoutException ignored) {
                     // 保持连接，继续等通知或断开
+                } catch (java.net.SocketException e) {
+                    // stop() 主动关 socket 会立即抛此异常：非停止态才当错误往上抛
+                    if (running) throw e;
+                    break;
                 }
             }
         } finally {

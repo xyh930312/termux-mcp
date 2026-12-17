@@ -79,6 +79,31 @@ public final class ShellSession {
         }
         lastUsed = System.currentTimeMillis();
         cmds++;
+        if (!seen && !dead) {
+            // 超时但 shell 仍在：我们写入的 marker printf 还排在 stdin 队列里，命令可能刚好收尾。
+            // 再宽限一小段尝试读到 marker 完成同步，避免下一次 run 读到本次残留输出而错位。
+            long grace = System.currentTimeMillis() + Math.min(2000L, Math.max(500L, timeoutMs / 2));
+            while (System.currentTimeMillis() < grace) {
+                if (stdout.available() > 0) {
+                    int n = stdout.read(buf);
+                    if (n <= 0) break;
+                    buffer.append(new String(buf, 0, n, StandardCharsets.UTF_8));
+                    if (buffer.length() > hardCap) buffer.delete(0, buffer.length() - hardCap);
+                    int gi = buffer.indexOf(marker);
+                    if (gi < 0) continue;
+                    int cs = gi + marker.length();
+                    int nl2 = buffer.indexOf("\n", cs);
+                    if (nl2 < 0) continue;
+                    String codeStr2 = buffer.substring(cs, nl2).trim();
+                    try { code = Integer.parseInt(codeStr2); } catch (NumberFormatException ignored) {}
+                    out.append(buffer, 0, gi);
+                    buffer.setLength(0);
+                    seen = true;
+                    break;
+                }
+                try { Thread.sleep(10); } catch (InterruptedException e) { break; }
+            }
+        }
         if (!seen) {
             String pending = buffer.toString();
             buffer.setLength(0);
@@ -92,7 +117,8 @@ public final class ShellSession {
                 try { exit = process.exitValue(); } catch (Throwable ignored) {}
                 return new ShellResult(exit, pending, false);
             }
-            return new ShellResult(124, pending + "\n[会话等待超时 " + timeoutMs + "ms]", false);
+            return new ShellResult(124, pending + "\n[会话等待超时 " + timeoutMs
+                + "ms；命令可能仍在运行，下次写入前建议 session_read 确认或 session_kill 重建]", false);
         }
         String text = out.toString();
         if (text.length() > max) {

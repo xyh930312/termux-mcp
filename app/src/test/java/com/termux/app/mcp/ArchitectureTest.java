@@ -152,7 +152,7 @@ public class ArchitectureTest {
             "BleManager.get()", "WebOverlayManager.get()", "AdbClient.get()",
             "UsbSession.get()", "ShellSessions.get()", "DeviceState.get()",
             "DeviceSetter.get()", "SystemStateReader.get()", "ToolStats.get()",
-            "TunnelEngine.get()"
+            "JobManager.get()"
         };
         for (File f : javaFiles(".")) {
             String src = read(f);
@@ -160,5 +160,45 @@ public class ArchitectureTest {
                 assertFalse("残留隐藏单例 " + b + ": " + f.getName(), src.contains(b));
             }
         }
+    }
+
+    /** 热替换不变量：会话输出缓存放 ShellSessions（随会话走），不放会被重建的 ToolContext。 */
+    @Test
+    public void sessionOutputOwnedByDependencies() {
+        String ctx = read(new File(SRC, "core/ToolContext.java"));
+        assertFalse("lastOutput 不得留在 ToolContext（reloadHost 重建 ctx 会丢会话输出）",
+            ctx.contains("lastOutput ="));
+        String ss = read(new File(SRC, "tools/session/ShellSessions.java"));
+        assertTrue("lastOutput 应由 ShellSessions 持有", ss.contains("lastOutput ="));
+        assertTrue("输出缓存必须经方法访问", ss.contains("putOutput(") && ss.contains("getOutput("));
+        String deps = read(new File(SRC, "tools/ToolDependencies.java"));
+        assertFalse("ToolDependencies 不应直接暴露可变 Map", deps.contains("lastOutput()"));
+        assertTrue("jobs 应由 ToolDependencies 持有", deps.contains("jobs()"));
+    }
+
+    /** 任务表不再是进程级静态：JobManager 的实例字段由 deps 管理。 */
+    @Test
+    public void jobManagerHasNoStaticTable() {
+        String src = read(new File(SRC, "tools/job/JobManager.java"));
+        assertFalse("任务表不得是静态字段", src.contains("static final Map<String, Job> JOBS"));
+    }
+
+    /** BLE JS 桥的 cmd 必须显式委托外层实例，裸 return cmd(json) 会无限自递归。 */
+    @Test
+    public void bleBridgeJsCmdNotRecursive() {
+        String src = read(new File(SRC, "tools/ble/bridge/BleBridge.java"));
+        assertFalse("Js.cmd 不得裸调用 cmd(json)（会栈溢出）", src.contains("return cmd(json);"));
+        assertTrue("Js.cmd 应显式委托 BleBridge.this.cmd", src.contains("BleBridge.this.cmd(json)"));
+    }
+
+    /** 遍历工具（fs_find / 压缩）必须逐节点做越界判断，防软链指向白名单外。 */
+    @Test
+    public void traversalChecksRootPerNode() {
+        String finder = read(new File(SRC, "tools/fs/FsFinder.java"));
+        assertTrue("fs_find 应对遍历节点做 withinRoots 校验", finder.contains("withinRoots("));
+        String files = read(new File(SRC, "core/ToolFiles.java"));
+        assertTrue("zipTree 应对软链目标做 withinRoots 校验", files.contains("withinRoots("));
+        String guard = read(new File(SRC, "core/PathGuard.java"));
+        assertTrue("PathGuard 应提供 within 判断供复用", guard.contains("static boolean within("));
     }
 }

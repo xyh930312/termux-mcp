@@ -25,7 +25,8 @@ public final class BleBridge {
     public final class Js {
         @JavascriptInterface
         public String cmd(String json) {
-            return cmd(json);
+            // 显式限定外层实例：这里的 cmd 会遮蔽 BleBridge.cmd，裸调用是无条件自递归（栈溢出）
+            return BleBridge.this.cmd(json);
         }
 
         @JavascriptInterface

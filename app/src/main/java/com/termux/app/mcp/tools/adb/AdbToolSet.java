@@ -10,7 +10,7 @@ import com.termux.shared.mcp.Json;
  * ADB over USB 工具（10 个）：手机当 USB Host 接管另一台安卓，原实现在 AdbClient。
  *
  * <p>从 TermuxToolHost.callToolInner 的 switch 逐字搬出，参数解析与默认值完全一致。
- * 状态仍由 AdbClient 的静态字段持有，本类只做「声明 + 调用」。</p>
+ * 状态由 ToolDependencies.adb() 持有的 AdbClient 实例管理，本类只做「声明 + 调用」。</p>
  */
 public final class AdbToolSet extends ToolSet {
 

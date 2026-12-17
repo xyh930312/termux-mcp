@@ -6,6 +6,7 @@ import com.termux.app.mcp.tools.adb.AdbClient;
 import com.termux.app.mcp.tools.ble.BleManager;
 import com.termux.app.mcp.tools.ble.bridge.BleBridge;
 import com.termux.app.mcp.tools.dev.DeviceState;
+import com.termux.app.mcp.tools.job.JobManager;
 import com.termux.app.mcp.tools.session.ShellSessions;
 import com.termux.app.mcp.tools.usb.UsbSession;
 import com.termux.app.mcp.tools.web.WebOverlayManager;
@@ -22,6 +23,7 @@ public final class ToolDependencies {
     private WebOverlayManager web;
     private UsbSession usb;
     private ShellSessions sessions;
+    private JobManager jobs;
     private DeviceState device;
     private final ToolStats stats = new ToolStats();
     private final TunnelManager tunnel = new TunnelManager();
@@ -41,6 +43,11 @@ public final class ToolDependencies {
     public synchronized ShellSessions sessions() {
         if (sessions == null) sessions = new ShellSessions();
         return sessions;
+    }
+
+    public synchronized JobManager jobs() {
+        if (jobs == null) jobs = new JobManager();
+        return jobs;
     }
 
     public synchronized DeviceState device() {

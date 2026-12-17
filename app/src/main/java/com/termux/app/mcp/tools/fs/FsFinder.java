@@ -65,6 +65,10 @@ final class FsFinder {
                         }
                         if (cutoff > 0 && a.lastModifiedTime().toMillis() < cutoff)
                             return java.nio.file.FileVisitResult.CONTINUE;
+                        // FOLLOW_LINKS 会跟进软链：链接目标可能指向白名单外，逐节点按规范路径校验，
+                        // 否则 find 会泄露界外文件的名字/大小/mtime
+                        if (!ToolContext.withinRoots(ctx.roots, ToolContext.canonical(f.toString())))
+                            return java.nio.file.FileVisitResult.CONTINUE;
                         found.add(f.toFile());
                         if (found.size() >= limit * 5) {
                             capped[0] = true;
@@ -84,6 +88,9 @@ final class FsFinder {
                         java.nio.file.attribute.BasicFileAttributes a) {
                         // JDK 契约：visitFile 只对非目录回调，目录必须在这里收，否则 type=dir 恒为空
                         if (d.equals(root.toPath())) return java.nio.file.FileVisitResult.CONTINUE;
+                        // 软链指向界外目录：连遍历都不要深入（性能 + 避免触碰界外子树）
+                        if (!ToolContext.withinRoots(ctx.roots, ToolContext.canonical(d.toString())))
+                            return java.nio.file.FileVisitResult.SKIP_SUBTREE;
                         return collect(d, a);
                     }
 

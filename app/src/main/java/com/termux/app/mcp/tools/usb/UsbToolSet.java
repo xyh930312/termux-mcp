@@ -10,7 +10,7 @@ import com.termux.shared.mcp.Json;
  * USB 主机侧工具（9 个）：OTG 当 Host 操作外接设备，原实现在 UsbSession。
  *
  * <p>从 TermuxToolHost.callToolInner 的 switch 逐字搬出，参数解析与默认值完全一致。
- * 状态仍由 UsbSession 的静态字段持有，本类只做「声明 + 调用」。</p>
+ * 状态由 ToolDependencies.usb() 持有的 UsbSession 实例管理，本类只做「声明 + 调用」。</p>
  */
 public final class UsbToolSet extends ToolSet {
 

@@ -80,7 +80,7 @@ public final class PkgToolSet extends ToolSet {
             String full = "export DEBIAN_FRONTEND=noninteractive APT_LISTCHANGES_FRONTEND=none; "
                 + "APT_OPTS='-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold'; "
                 + cmd + " $APT_OPTS 2>&1";
-            JobManager.Job job = JobManager.start(full, label);
+            JobManager.Job job = deps.jobs().start(full, label);
             BridgeLog.detail("job=" + job.id + " · " + label);
             return Json.obj("job_id", job.id, "state", "running", "task", label,
                 "tip", "可能要几分钟，用 job_log 带 next_offset 增量看进度");

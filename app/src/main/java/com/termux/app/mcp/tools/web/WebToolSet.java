@@ -13,7 +13,7 @@ import java.util.Map;
  * 网页窗工具（18 个）：TYPE_APPLICATION_OVERLAY 悬浮窗 WebView，原实现在 WebOverlayManager。
  *
  * <p>从 TermuxToolHost.callToolInner 的 switch 逐字搬出，参数解析与默认值完全一致。
- * 状态仍由 WebOverlayManager 的静态字段持有，本类只做「声明 + 调用」。</p>
+ * 状态由 ToolDependencies.web() 持有的 WebOverlayManager 实例管理，本类只做「声明 + 调用」。</p>
  */
 public final class WebToolSet extends ToolSet {
 

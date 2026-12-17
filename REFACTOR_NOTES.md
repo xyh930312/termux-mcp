@@ -63,7 +63,7 @@
    - BleManager 回调 `INSTANCE.cmd()`/`INSTANCE::scanStart` → 外层实例引用（BleManager.this）；INSTANCE 仅保留 get() 入口。
    - TermuxToolHost 的 CALLS/COSTS/FAILS/ERRORS/LAST_COUNT 收敛到 `ToolStats` 实例，静态门面纯转发。
    - 工具层 DeviceState/SystemStateReader/DeviceSetter/AdbClient/UsbSession/ShellSessions 从静态工具类改为实例类（get() + 实例方法），由能力对象承载状态。
-   - 注：Ble/Web 的 get() 单例入口与 TunnelEngine 单例保留——Android 进程级单例是场景所需，回调内的 INSTANCE 自引用已清除。
+   - 注：Ble/Web 保留 get() 单例入口（Android 进程级单例是场景所需）；TunnelEngine 本就是实例类（由 ToolDependencies 持有，无 get()），回调内的 INSTANCE 自引用已全部清除。
 5. **继续拆巨型类**：拆出 SessionsScreen（会话屏）和 GattServerLink（GATT 服务端）。BridgeSettingsActivity 2309→1992、BleManager 2651→2481。
 6. **测试**：新增 ToolStatsTest（4）、InstanceInvariantsTest（2）；全量单测 50 个通过。
 7. **验证**：javac 0 错误；50 单测通过；assembleDebug 成功；APK Manifest 组件名、8 个新类的 dex、签名全部校验通过。
@@ -149,3 +149,29 @@
 跨包协作的成员（owner 状态字段与委托方法）按需提升为 public；修复 import 重建脚本把 Javadoc 注释里的类名误补成 import 的问题（core/Specs、infra/TokenStore、infra/tunnel/TunnelManager 的反向 import 已清除）。每个子包 2–4 个类，职责单一。
 
 验证：javac 0 错误；架构测试期望路径已更新；全量单测 + assembleDebug 见下；Manifest/dex/签名校验通过。
+
+## 第九轮：收尾——状态归位与生命周期对齐
+
+前八轮解决"物理分层/命名/可见性/巨型类拆分"，本轮解决"状态放在谁的生命周期里"：
+
+1. **lastOutput 下沉**：会话输出缓存从 `ToolContext` 移到 `ToolDependencies.lastOutput()`。原来 `reloadHost()`（切高危开关）会 `new TermuxToolHost` → 新 `ToolContext`，会话实体因 deps 共享而存活，但输出缓存随 ctx 重建被清空，`session_read` 读不到历史输出——这是重构引入的功能回归。现在缓存与 `sessions()` 同生命周期，热替换不丢。
+2. **JobManager 实例纳管**：静态 `JOBS/SEQ` 改为实例字段，`start/get/all/kill/listJson/logJson/prune` 改为实例方法，由 `ToolDependencies.jobs()` 按需构造复用。`ExecToolSet`/`PkgToolSet`/`JobToolSet` 统一走 `deps.jobs()`；`JobToolSet` 构造新增 deps 参数。任务表不再是进程级静态状态。
+3. **SSE 资源纳入 stop 生命周期**：`HttpMcpServer.stop()` 关闭所有 SSE 长连接（逐个 `SseClient.close()` 唤醒读线程）并 `shutdownNow()` 广播线程池；广播线程池改为 `broadcaster()` 懒创建，`restart`（stop→start）后 `notifyToolsChanged` 不再被静默丢弃。
+4. **文档/测试口径统一**：`ArchitectureTest` 里无意义的 `TunnelEngine.get()` 断言改为 `JobManager.get()`（TunnelEngine 本就是实例类，无 get 单例）；新增 `sessionOutputOwnedByDependencies`、`jobManagerHasNoStaticTable` 两条防回归断言；`InstanceInvariantsTest` 补 jobs 复用与跨 ctx 状态可见断言。
+5. **文档修正**：第三轮"TunnelEngine 单例保留"更正为"TunnelEngine 由 ToolDependencies 持有、无 get()"。
+
+验证：javac 全量编译 0 错误；单测全绿；静态校验与 Manifest 校验通过。
+
+## 第十轮：review 后续点 + 4 个遗留 bug
+
+按 review 清单处理：
+
+1. **lastOutput 归 ShellSessions 管**：不再由 ToolDependencies 暴露可变 Map，改为 `ShellSessions.putOutput/getOutput/removeOutput/retainOutputs` 方法封装；`killSession/killAll` 一并清理输出缓存，避免残留。热替换仍不丢（deps 共享），但外部无法再随意清空。
+2. **notifyToolsChanged 加 guard**：`stop()` 后或没有 SSE 订阅者时直接返回，不再懒建空线程池。
+3. **SSE stop 立即回收**：`SseClient` 持有 socket 引用，`stop()` 关闭 socket 立即唤醒 `in.read()`（不再依赖 1 秒 soTimeout）；读循环对非停止态的 SocketException 仍上抛。
+4. **修 BleBridge.Js.cmd 自递归**：`return cmd(json)` 会遮蔽外层 `BleBridge.cmd` 导致无限递归，改为 `BleBridge.this.cmd(json)`。
+5. **修 fs_find / 压缩软链越界**：抽出 `PathGuard.within()`（checkRoot 复用同一判断）；`fs_find` 用 FOLLOW_LINKS 遍历时逐节点按规范路径校验，界外目录 SKIP_SUBTREE；`zipTree` 对软链目标做 withinRoots 校验，界外跳过（`Files.copy` 默认跟随软链会把界外文件打进 zip）。
+6. **ShellSession 超时残留加固**：超时后增加宽限期尝试读到 marker 完成同步，避免下次写入读到残留输出造成会话错位；超时提示明确告知用户。
+7. **防回归断言**：新增 `bleBridgeJsCmdNotRecursive`、`traversalChecksRootPerNode`，更新状态归属断言。
+
+未改（产品取舍，需用户拍板）：WebView 的 `MIXED_CONTENT_ALWAYS_ALLOW` + `file://` 互访 + JS 桥暴露 BLE/剪贴板（本地调试工具的设计暴露面，收紧会破坏合法用例）；DangerGuard 防手滑口径；公网 + CORS 全开。

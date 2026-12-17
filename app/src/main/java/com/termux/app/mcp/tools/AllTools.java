@@ -48,7 +48,7 @@ public final class AllTools {
         new BleToolSet(ctx, deps).register(reg);
         new SessionToolSet(ctx, deps).register(reg);
         new ExecToolSet(ctx, deps).register(reg);
-        new JobToolSet(ctx).register(reg);
+        new JobToolSet(ctx, deps).register(reg);
         new PkgToolSet(ctx, deps).register(reg);
         new NetToolSet(ctx, deps).register(reg);
         new SysToolSet(ctx, deps).register(reg);

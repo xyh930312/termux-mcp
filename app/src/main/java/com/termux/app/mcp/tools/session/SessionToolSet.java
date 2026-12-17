@@ -35,9 +35,9 @@ public final class SessionToolSet extends ToolSet {
         }
     }
     public String sessionList() {
-        // 会话自然退出时没人清 ctx.lastOutput，一条就常驻 256K 字符
+        // 会话自然退出时没人清输出缓存，一条就常驻 256K 字符
         try {
-            ctx.lastOutput.keySet().retainAll(deps.sessions().ids());
+            deps.sessions().retainOutputs(deps.sessions().ids());
         } catch (Throwable ignored) {
         }
         List<Object> items = new ArrayList<>();
@@ -58,7 +58,7 @@ public final class SessionToolSet extends ToolSet {
         long timeout = ctx.clampTimeout(Json.num(args, "timeout_ms", ctx.defaultTimeoutMs));
         try {
             ShellResult r = s.run(cmd, timeout);
-            ctx.lastOutput.put(s.id, r.output);
+            deps.sessions().putOutput(s.id, r.output);
             return Json.obj("session_id", s.id, "exit_code", r.exitCode,
                 "output", r.output, "truncated", r.truncated);
         } catch (Exception e) {
@@ -68,13 +68,12 @@ public final class SessionToolSet extends ToolSet {
     public String sessionRead(Map<String, Object> args) throws McpToolSpec.McpError {
         ShellSession s = requireSession(args);
         return Json.obj("session_id", s.id, "alive", s.alive(),
-            "output", ctx.lastOutput.getOrDefault(s.id, ""));
+            "output", deps.sessions().getOutput(s.id));
     }
     public String sessionKill(Map<String, Object> args) throws McpToolSpec.McpError {
         String id = Json.str(args, "session_id", "");
-        boolean ok = deps.sessions().killSession(id);
+        boolean ok = deps.sessions().killSession(id); // 内部一并清理输出缓存
         if (!ok) throw new McpToolSpec.McpError(-32602, "没有这个会话: " + id);
-        ctx.lastOutput.remove(id);
         return Json.obj("killed", id);
     }
     public String sessionResize(Map<String, Object> args) throws McpToolSpec.McpError {

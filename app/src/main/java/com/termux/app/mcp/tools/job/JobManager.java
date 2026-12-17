@@ -18,10 +18,12 @@ import com.termux.shared.mcp.Json;
 public final class JobManager {
 
     private static final int CAP = 256 * 1024;
-    private static final Map<String, Job> JOBS = new ConcurrentHashMap<>();
-    private static final AtomicInteger SEQ = new AtomicInteger(0);
+    // 任务表由 ToolDependencies 实例持有：与 sessions/stats 一样，
+    // 生命周期跟着 App 走，不再用进程级静态状态（reloadHost 重建 host 也不受影响）。
+    private final Map<String, Job> JOBS = new ConcurrentHashMap<>();
+    private final AtomicInteger SEQ = new AtomicInteger(0);
 
-    private JobManager() {}
+    public JobManager() {}
 
     public static final class Job {
         public final String id;
@@ -75,7 +77,7 @@ public final class JobManager {
         }
     }
 
-    public static Job start(String cmd, String name) throws Exception {
+    public Job start(String cmd, String name) throws Exception {
         String id = String.format("job-%04d", SEQ.incrementAndGet());
         final Job job = new Job(id, name == null || name.isEmpty() ? null : name, cmd);
         ProcessBuilder pb = new ProcessBuilder(TermuxEnv.PREFIX + "/bin/bash", "-lc", cmd);
@@ -109,7 +111,7 @@ public final class JobManager {
     }
 
     /** 已结束的任务只保留最近 20 个：每个常驻 256K 字符，反复跑 apt/编译会一路涨上去。 */
-    private static void prune() {
+    private void prune() {
         List<Job> ended = new ArrayList<>();
         for (Job j : JOBS.values()) {
             if (!j.alive()) ended.add(j);
@@ -119,11 +121,11 @@ public final class JobManager {
         for (int i = 20; i < ended.size(); i++) JOBS.remove(ended.get(i).id);
     }
 
-    public static Job get(String id) {
+    public Job get(String id) {
         return id == null ? null : JOBS.get(id);
     }
 
-    public static List<Job> all() {
+    public List<Job> all() {
         List<Job> list = new ArrayList<>(JOBS.values());
         list.sort((a, b) -> Long.compare(b.startedAt, a.startedAt));
         return list;
@@ -131,7 +133,7 @@ public final class JobManager {
 
 
 
-    public static boolean kill(Job job) {
+    public boolean kill(Job job) {
         if (job == null) return false;
         Process p = job.process;
         if (p == null) return false;
@@ -144,7 +146,7 @@ public final class JobManager {
         return true;
     }
 
-    public static String listJson() {
+    public String listJson() {
         List<Object> items = new ArrayList<>();
         for (Job j : all()) {
             if (items.size() >= 20) break;
@@ -160,7 +162,7 @@ public final class JobManager {
         return Json.obj("count", items.size(), "jobs", new Json.Raw(items.toString()));
     }
 
-    public static String logJson(Job j, long offset, int max) {
+    public String logJson(Job j, long offset, int max) {
         String chunk = j.slice(offset, max);
         long next = j.nextOffset(offset, chunk.length());
         return Json.obj("job_id", j.id, "name", j.name,

@@ -17,7 +17,9 @@ public final class ToolContext {
     public final long maxTimeoutMs;
     public final boolean allowDangerous;
     public final List<String> roots;
-    public final Map<String, String> lastOutput = new java.util.concurrent.ConcurrentHashMap<>();
+    // 会话输出缓存由 ShellSessions 持有（经 putOutput/getOutput 等方法访问）：
+    // 热替换 host（reloadHost）会重建 ToolContext，若把会话输出缓存在这里，
+    // 会话还在、输出却读不到。状态必须跟着会话走，不跟着 ctx 走。
 
     public ToolContext(Context context, long defaultTimeoutMs, long maxTimeoutMs,
                        boolean allowDangerous, List<String> roots) {
@@ -57,6 +59,8 @@ public final class ToolContext {
         return PathGuard.requireFile(roots, args, key);
     }
     public void checkRoot(File f) throws McpToolSpec.McpError { PathGuard.checkRoot(roots, f); }
+    /** 遍历结果逐节点越界判断（如 fs_find 跟随软链），与 checkRoot 同一口径。 */
+    public static boolean withinRoots(List<String> roots, String canonicalPath) { return PathGuard.within(roots, canonicalPath); }
     public static String canonical(String p) { return PathGuard.canonical(p); }
     public static String decodeUtf8(byte[] buf) { return ToolFiles.decodeUtf8(buf); }
     public static String typeOf(File f) { return ToolFiles.typeOf(f); }
@@ -65,7 +69,7 @@ public final class ToolContext {
     public static String shellArg(String s) { return ToolFiles.shellArg(s); }
     public static List<String> strList(Map<String, Object> args, String key) { return ToolFiles.strList(args, key); }
     public static String probeOne(String url, long timeoutMs) { return ToolFiles.probeOne(url, timeoutMs); }
-    public static void zipTree(File src, File out) throws Exception { ToolFiles.zipTree(src, out); }
+    public static void zipTree(File src, File out, List<String> roots) throws Exception { ToolFiles.zipTree(src, out, roots); }
     public static String hex(byte[] d) { return ToolFiles.hex(d); }
     public static String tail(String s, int max) { return ToolFiles.tail(s, max); }
     public static List<String> defaultRoots() { return ToolFiles.defaultRoots(); }

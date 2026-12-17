@@ -96,7 +96,7 @@ final class ToolFiles {
         }
     }
 
-    static void zipTree(File src, File out) throws Exception {
+    static void zipTree(File src, File out, java.util.List<String> roots) throws Exception {
         final java.nio.file.Path base = src.isDirectory()
             ? src.toPath() : src.toPath().getParent();
         try (java.util.zip.ZipOutputStream zos =
@@ -123,6 +123,11 @@ final class ToolFiles {
                     @Override
                     public java.nio.file.FileVisitResult visitFile(java.nio.file.Path file,
                         java.nio.file.attribute.BasicFileAttributes a) throws java.io.IOException {
+                        // Files.copy 会跟随软链读取目标内容：若目标在白名单外会把界外文件打进 zip
+                        if (Files.isSymbolicLink(file)
+                            && !ToolContext.withinRoots(roots, ToolContext.canonical(file.toString()))) {
+                            return java.nio.file.FileVisitResult.CONTINUE;
+                        }
                         String rel = base.relativize(file).toString().replace(File.separatorChar, '/');
                         zos.putNextEntry(new java.util.zip.ZipEntry(rel));
                         Files.copy(file, zos);
