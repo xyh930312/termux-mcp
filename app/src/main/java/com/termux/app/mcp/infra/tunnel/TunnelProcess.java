@@ -5,8 +5,12 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 
 /** 隧道进程辅助：cloudflared 释放、resolv.conf、孤儿进程清扫与端口探测。 */
@@ -91,6 +95,64 @@ final class TunnelProcess {
         return killed;
     }
 
+
+    /** 直接问公共 DNS 要 A 记录，避免本机缓存/DoH 异常造成误判。 */
+    static boolean dnsResolves(String host) {
+        if (host == null || host.isEmpty()) return false;
+        for (String server : new String[]{"223.5.5.5", "119.29.29.29", "1.1.1.1"}) {
+            if (dnsQuery(host, server)) return true;
+        }
+        try {
+            InetAddress[] addrs = InetAddress.getAllByName(host);
+            for (InetAddress a : addrs) {
+                if (a != null && !a.isLoopbackAddress()) return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return false;
+    }
+
+    private static boolean dnsQuery(String host, String server) {
+        try (DatagramSocket s = new DatagramSocket()) {
+            s.setSoTimeout(1800);
+            byte[] query = buildDnsQuery(host);
+            s.send(new DatagramPacket(query, query.length, InetAddress.getByName(server), 53));
+            byte[] buf = new byte[512];
+            DatagramPacket r = new DatagramPacket(buf, buf.length);
+            s.receive(r);
+            byte[] d = r.getData();
+            if (r.getLength() < 12) return false;
+            int flags = ((d[2] & 0xff) << 8) | (d[3] & 0xff);
+            if ((flags & 0x8000) == 0) return false;
+            int rcode = flags & 0x0f;
+            int answers = ((d[6] & 0xff) << 8) | (d[7] & 0xff);
+            return rcode == 0 && answers > 0;
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    private static byte[] buildDnsQuery(String host) throws Exception {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        int id = (int) (System.nanoTime() & 0xffff);
+        out.write(id >> 8);
+        out.write(id);
+        out.write(0x01);
+        out.write(0x00);
+        out.write(0); out.write(1); // QDCOUNT=1
+        out.write(0); out.write(0);
+        out.write(0); out.write(0);
+        out.write(0); out.write(0);
+        for (String part : host.split("\\.")) {
+            byte[] b = part.getBytes(StandardCharsets.UTF_8);
+            out.write(b.length);
+            out.write(b);
+        }
+        out.write(0);
+        out.write(0); out.write(1); // A
+        out.write(0); out.write(1); // IN
+        return out.toByteArray();
+    }
 
     static boolean listening(int port, int timeoutMs) {
         try (Socket s = new Socket()) {

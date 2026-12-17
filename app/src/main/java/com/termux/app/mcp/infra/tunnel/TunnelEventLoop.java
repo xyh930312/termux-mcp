@@ -46,12 +46,15 @@ final class TunnelEventLoop implements ProcessHost.Sink {
     private volatile String url = "";
     private volatile boolean userStopped;
     private volatile boolean probing;
+    private volatile boolean dnsChecking;
 
     // 以下字段只在 engine 线程读写
     private int restartStep;
     private int healthFails;
     private boolean pendingRestart;
     private long lastRegisteredAt;
+    private String pendingUrl = "";
+    private boolean registered;
 
     TunnelEventLoop() {
         loop.execute(this::run);
@@ -130,6 +133,7 @@ final class TunnelEventLoop implements ProcessHost.Sink {
             case TunnelEvent.RETRY: onRetry(); break;
             case TunnelEvent.TICK: onTick(); break;
             case TunnelEvent.HEALTH: onHealth(e.ok); break;
+            case TunnelEvent.DNS: onDnsResult(e.gen, e.text, e.ok); break;
             case TunnelEvent.LINE: handleLine(e.gen, e.text); break;
             case TunnelEvent.EXIT: handleExit(e.gen, e.code); break;
             case TunnelEvent.KILLED: handleKilled(); break;
@@ -193,6 +197,10 @@ final class TunnelEventLoop implements ProcessHost.Sink {
             // 息屏后 CPU 睡下去 QUIC 心跳会停摆：每 10 秒续一次 60 秒超时，
             // 进程活着就一直持有，进程没了自然过期释放。
             power.keepAwake(app);
+
+            if (registered && !pendingUrl.isEmpty() && url.isEmpty() && !dnsChecking) {
+                startDnsCheck();
+            }
 
             // L2 已移除：cloudflared 只在建连时打印一次 "Registered tunnel connection"，
             // 之后不再重复，所以"90 秒无注册心跳"每 90 秒必然误报一次，随即被本地探活
@@ -260,23 +268,31 @@ final class TunnelEventLoop implements ProcessHost.Sink {
         TunnelLog.append(line);
 
         String found = CloudflaredParser.urlFrom(line);
-        if (found != null && !found.equals(url)) {
-            url = found;
-            BridgePrefs.setTunnelUrl(c, found);
-            BridgePrefs.setTunnelUrlAt(c, System.currentTimeMillis());
-            BridgeLog.i(BridgeLog.TUNNEL, "隧道地址 " + found);
-            TunnelBeacon.announce(c, found);
+        if (found != null && !found.equals(url) && !found.equals(pendingUrl)) {
+            pendingUrl = found;
+            BridgeLog.i(BridgeLog.TUNNEL, "发现隧道域名 " + found + "，等待注册与 DNS 验证");
+            if (registered) startDnsCheck();
         }
 
         if (CloudflaredParser.isRegistered(line)) {
             lastRegisteredAt = System.currentTimeMillis();
+            registered = true;
             BridgePrefs.setTunnelFails(c, 0);
             BridgePrefs.setTunnelFailAt(c, 0L);
             BridgePrefs.setBackoffUntil(c, 0L);
-            BridgePrefs.setLastError(c, "");
             restartStep = 0;
-            if (upSince == 0L) upSince = System.currentTimeMillis();
-            transit(TunnelState.UP, "QUIC 连接已注册");
+            if (url.isEmpty()) {
+                if (pendingUrl.isEmpty()) {
+                    transit(TunnelState.CONNECTING, "QUIC 已注册，等待隧道域名");
+                } else {
+                    transit(TunnelState.CONNECTING, "QUIC 已注册，等待域名 DNS 生效");
+                    startDnsCheck();
+                }
+            } else {
+                BridgePrefs.setLastError(c, "");
+                if (upSince == 0L) upSince = System.currentTimeMillis();
+                transit(TunnelState.UP, "QUIC 连接已注册");
+            }
         }
 
         if (CloudflaredParser.isConnectionLost(line) && state == TunnelState.UP) {
@@ -286,6 +302,40 @@ final class TunnelEventLoop implements ProcessHost.Sink {
         if (CloudflaredParser.isRateLimited(line)) {
             onRateLimited();
         }
+    }
+
+    private void startDnsCheck() {
+        if (pendingUrl.isEmpty() || dnsChecking || !host.alive()) return;
+        final int g = host.gen();
+        final String candidate = pendingUrl;
+        dnsChecking = true;
+        prober.execute(() -> {
+            boolean ok = TunnelProcess.dnsResolves(candidate);
+            dnsChecking = false;
+            post(TunnelEvent.dns(g, candidate, ok));
+        });
+    }
+
+    private void onDnsResult(int gen, String candidate, boolean ok) {
+        if (gen != host.gen() || !host.alive()) return;
+        if (pendingUrl.isEmpty() || !pendingUrl.equals(candidate)) return;
+        Context c = app;
+        if (c == null) return;
+        if (!ok) {
+            BridgePrefs.setLastError(c, "隧道域名 DNS 尚未生效：" + candidate + "，等待重试");
+            BridgeLog.w(BridgeLog.TUNNEL, "域名 DNS 尚未生效 " + candidate);
+            transit(TunnelState.CONNECTING, "等待域名 DNS 生效");
+            return;
+        }
+        url = candidate;
+        pendingUrl = "";
+        BridgePrefs.setTunnelUrl(c, candidate);
+        BridgePrefs.setTunnelUrlAt(c, System.currentTimeMillis());
+        BridgePrefs.setLastError(c, "");
+        BridgeLog.i(BridgeLog.TUNNEL, "隧道地址 " + candidate + "（DNS 已验证）");
+        TunnelBeacon.announce(c, candidate);
+        if (upSince == 0L) upSince = System.currentTimeMillis();
+        transit(TunnelState.UP, "DNS 已验证，地址可用");
     }
 
     private void onRateLimited() {
@@ -399,6 +449,8 @@ final class TunnelEventLoop implements ProcessHost.Sink {
         try {
             int gen = host.spawn(cmd);
             url = "";
+            pendingUrl = "";
+            registered = false;
             lastRegisteredAt = 0L;
             healthFails = 0;
             transit(TunnelState.SPAWNING, "启动 cloudflared gen=" + gen);

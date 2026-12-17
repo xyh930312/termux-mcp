@@ -14,6 +14,7 @@ final class TunnelEvent {
     static final int EXIT = 6;
     static final int KILLED = 7;
     static final int HEALTH = 8;
+    static final int DNS = 9;
 
     final int type;
     final int gen;
@@ -47,5 +48,9 @@ final class TunnelEvent {
 
     static TunnelEvent health(boolean ok) {
         return new TunnelEvent(HEALTH, 0, 0, ok, null);
+    }
+
+    static TunnelEvent dns(int gen, String host, boolean ok) {
+        return new TunnelEvent(DNS, gen, 0, ok, host);
     }
 }
