@@ -1,5 +1,7 @@
 package com.termux.app.mcp.core;
 
+import java.nio.file.Path;
+import java.io.IOException;
 import com.termux.app.mcp.infra.TermuxEnv;
 import com.termux.shared.mcp.Json;
 import java.io.File;
@@ -96,8 +98,8 @@ final class ToolFiles {
         }
     }
 
-    static void zipTree(File src, File out, java.util.List<String> roots) throws Exception {
-        final java.nio.file.Path base = src.isDirectory()
+    static void zipTree(File src, File out, List<String> roots) throws Exception {
+        final Path base = src.isDirectory()
             ? src.toPath() : src.toPath().getParent();
         try (java.util.zip.ZipOutputStream zos =
                  new java.util.zip.ZipOutputStream(new FileOutputStream(out))) {
@@ -112,17 +114,17 @@ final class ToolFiles {
                 return;
             }
             Files.walkFileTree(src.toPath(),
-                new java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
+                new java.nio.file.SimpleFileVisitor<Path>() {
                     @Override
-                    public java.nio.file.FileVisitResult preVisitDirectory(java.nio.file.Path dir,
-                        java.nio.file.attribute.BasicFileAttributes a) throws java.io.IOException {
+                    public java.nio.file.FileVisitResult preVisitDirectory(Path dir,
+                        java.nio.file.attribute.BasicFileAttributes a) throws IOException {
                         String rel = base.relativize(dir).toString().replace(File.separatorChar, '/');
                         if (!rel.isEmpty()) zos.putNextEntry(new java.util.zip.ZipEntry(rel + "/"));
                         return java.nio.file.FileVisitResult.CONTINUE;
                     }
                     @Override
-                    public java.nio.file.FileVisitResult visitFile(java.nio.file.Path file,
-                        java.nio.file.attribute.BasicFileAttributes a) throws java.io.IOException {
+                    public java.nio.file.FileVisitResult visitFile(Path file,
+                        java.nio.file.attribute.BasicFileAttributes a) throws IOException {
                         // Files.copy 会跟随软链读取目标内容：若目标在白名单外会把界外文件打进 zip
                         if (Files.isSymbolicLink(file)
                             && !ToolContext.withinRoots(roots, ToolContext.canonical(file.toString()))) {
@@ -161,20 +163,20 @@ final class ToolFiles {
         return r;
     }
 
-    static void copyTree(final java.nio.file.Path src, final java.nio.file.Path dst,
+    static void copyTree(final Path src, final Path dst,
                          final boolean overwrite) throws Exception {
-        Files.walkFileTree(src, new java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
+        Files.walkFileTree(src, new java.nio.file.SimpleFileVisitor<Path>() {
             @Override
-            public java.nio.file.FileVisitResult preVisitDirectory(java.nio.file.Path dir,
-                java.nio.file.attribute.BasicFileAttributes a) throws java.io.IOException {
-                java.nio.file.Path target = dst.resolve(src.relativize(dir).toString());
+            public java.nio.file.FileVisitResult preVisitDirectory(Path dir,
+                java.nio.file.attribute.BasicFileAttributes a) throws IOException {
+                Path target = dst.resolve(src.relativize(dir).toString());
                 if (!Files.isDirectory(target)) Files.createDirectories(target);
                 return java.nio.file.FileVisitResult.CONTINUE;
             }
             @Override
-            public java.nio.file.FileVisitResult visitFile(java.nio.file.Path file,
-                java.nio.file.attribute.BasicFileAttributes a) throws java.io.IOException {
-                java.nio.file.Path target = dst.resolve(src.relativize(file).toString());
+            public java.nio.file.FileVisitResult visitFile(Path file,
+                java.nio.file.attribute.BasicFileAttributes a) throws IOException {
+                Path target = dst.resolve(src.relativize(file).toString());
                 Files.copy(file, target, overwrite
                     ? new java.nio.file.CopyOption[]{StandardCopyOption.REPLACE_EXISTING}
                     : new java.nio.file.CopyOption[]{});

@@ -1,4 +1,6 @@
 package com.termux.app.mcp.tools.fs;
+import java.nio.file.Path;
+import java.io.IOException;
 import com.termux.app.mcp.core.ToolContext;
 import com.termux.app.mcp.infra.TermuxEnv;
 import com.termux.shared.mcp.Json;
@@ -47,13 +49,13 @@ final class FsFinder {
             // FOLLOW_LINKS：/sdcard 本身是软链，不跟进的话整个存储卡只会返回它自己一条
             Files.walkFileTree(root.toPath(),
                 java.util.EnumSet.of(java.nio.file.FileVisitOption.FOLLOW_LINKS), maxDepth,
-                new java.nio.file.SimpleFileVisitor<java.nio.file.Path>() {
-                    private java.nio.file.FileVisitResult collect(java.nio.file.Path f,
+                new java.nio.file.SimpleFileVisitor<Path>() {
+                    private java.nio.file.FileVisitResult collect(Path f,
                         java.nio.file.attribute.BasicFileAttributes a) {
                         // 不能信回调位置：maxDepth 到界时 FileTreeWalker 把目录当文件回 visitFile，
                         // 靠"是 visitFile 所以不是目录"会让边界层目录全被跳过（type=dir 恒空）
                         boolean dir = a != null && a.isDirectory();
-                        java.nio.file.Path fn = f.getFileName();
+                        Path fn = f.getFileName();
                         if (fn == null) return java.nio.file.FileVisitResult.CONTINUE;
                         if (!matcher.matches(java.nio.file.Paths.get(fn.toString())))
                             return java.nio.file.FileVisitResult.CONTINUE;
@@ -78,13 +80,13 @@ final class FsFinder {
                     }
 
                     @Override
-                    public java.nio.file.FileVisitResult visitFile(java.nio.file.Path f,
+                    public java.nio.file.FileVisitResult visitFile(Path f,
                         java.nio.file.attribute.BasicFileAttributes a) {
                         return collect(f, a);
                     }
 
                     @Override
-                    public java.nio.file.FileVisitResult preVisitDirectory(java.nio.file.Path d,
+                    public java.nio.file.FileVisitResult preVisitDirectory(Path d,
                         java.nio.file.attribute.BasicFileAttributes a) {
                         // JDK 契约：visitFile 只对非目录回调，目录必须在这里收，否则 type=dir 恒为空
                         if (d.equals(root.toPath())) return java.nio.file.FileVisitResult.CONTINUE;
@@ -95,8 +97,8 @@ final class FsFinder {
                     }
 
                     @Override
-                    public java.nio.file.FileVisitResult visitFileFailed(java.nio.file.Path f,
-                        java.io.IOException e) {
+                    public java.nio.file.FileVisitResult visitFileFailed(Path f,
+                        IOException e) {
                         return java.nio.file.FileVisitResult.CONTINUE;
                     }
                 });

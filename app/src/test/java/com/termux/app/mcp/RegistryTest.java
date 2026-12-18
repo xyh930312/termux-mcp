@@ -18,6 +18,8 @@ import com.termux.app.mcp.core.ToolRegistry;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.shared.mcp.Json;
@@ -68,7 +70,8 @@ public class RegistryTest {
     }
 
     private static ToolRegistry buildRegistry() {
-        return AllTools.build(null, 12000, 60000, false, Collections.<String>emptyList());
+        return AllTools.build(null, 12000, 60000, false, Collections.<String>emptyList(),
+            new com.termux.app.mcp.tools.ToolDependencies());
     }
 
     @Test
@@ -188,5 +191,28 @@ public class RegistryTest {
             Tool t = reg.get(e.getKey());
             assertNotNull("关键工具不见了: " + e.getKey(), t);
         }
+    }
+
+    @Test
+    public void listSnapshotIsCachedUntilRegistrationChanges() throws Exception {
+        ToolRegistry reg = buildRegistry();
+        List<McpToolSpec> first = reg.list();
+        assertSame("未变更注册表时应复用缓存", first, reg.list());
+
+        McpToolSpec extra = new McpToolSpec("zz_extra", "临时测试工具", McpToolSpec.NO_ARGS);
+        reg.register(new Tool() {
+            @Override public McpToolSpec spec() { return extra; }
+            @Override public String call(Map<String, Object> args) { return ""; }
+        });
+        List<McpToolSpec> second = reg.list();
+        assertNotSame("注册新工具后应失效缓存", first, second);
+        assertEquals("新工具应进入下一次清单", first.size() + 1, second.size());
+    }
+
+    @Test
+    public void fsToolsDeclareLogArgsButOtherToolsDoNot() throws Exception {
+        ToolRegistry reg = buildRegistry();
+        assertTrue("fs_* 应由 Tool.logArgs 声明记录路径", reg.get("fs_read").logArgs());
+        assertFalse("非文件工具不应记录路径参数", reg.get("termux_exec").logArgs());
     }
 }

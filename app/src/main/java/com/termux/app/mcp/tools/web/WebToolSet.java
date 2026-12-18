@@ -1,4 +1,7 @@
 package com.termux.app.mcp.tools.web;
+import java.util.List;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import com.termux.app.mcp.tools.web.WebSpecs;
 import com.termux.app.mcp.core.Tool;
 import com.termux.app.mcp.core.ToolContext;
@@ -107,7 +110,7 @@ public final class WebToolSet extends ToolSet {
         }
     private String[] permList(String values) {
             if (values == null || values.trim().isEmpty()) return new String[0];
-            java.util.List<String> out = new java.util.ArrayList<>();
+            List<String> out = new ArrayList<>();
             for (String raw : values.split("[,，\\s]+")) {
                 String v = raw.trim().toLowerCase();
                 if (v.isEmpty()) continue;
@@ -181,7 +184,7 @@ public final class WebToolSet extends ToolSet {
             if (sch == null) return s;
             Map<String, Object> props = Json.asObject(sch.get("properties"));
             if (props == null || props.containsKey("id")) return s;
-            Map<String, Object> id = new java.util.LinkedHashMap<>();
+            Map<String, Object> id = new LinkedHashMap<>();
             id.put("type", "string");
             id.put("description", "窗口 id，默认 main。相同 id 复用该窗口，不同 id 新开一个");
             props.put("id", id);

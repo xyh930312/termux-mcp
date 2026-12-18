@@ -178,7 +178,7 @@ public final class NetToolSet extends ToolSet {
                 c.setReadTimeout((int) Math.min(timeout, 60000));
                 c.setRequestProperty("User-Agent", "termux-mcp");
                 int code = c.getResponseCode();
-                if (code != 200) throw new java.io.IOException("HTTP " + code);
+                if (code != 200) throw new IOException("HTTP " + code);
                 long total = c.getContentLengthLong();
                 java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
                 long got = 0;
@@ -194,10 +194,10 @@ public final class NetToolSet extends ToolSet {
                 }
                 String sha = ctx.hex(md.digest());
                 if (!wantSha.isEmpty() && !wantSha.equals(sha)) {
-                    throw new java.io.IOException("sha256 不匹配，实际 " + sha);
+                    throw new IOException("sha256 不匹配，实际 " + sha);
                 }
-                if (to.exists() && !to.delete()) throw new java.io.IOException("旧文件删不掉");
-                if (!tmp.renameTo(to)) throw new java.io.IOException("重命名失败");
+                if (to.exists() && !to.delete()) throw new IOException("旧文件删不掉");
+                if (!tmp.renameTo(to)) throw new IOException("重命名失败");
                 BridgeLog.detail((got / 1024) + "KB · " + url);
                 return Json.obj("url", url, "path", TermuxEnv.pretty(to.getPath()),
                     "bytes", got, "total", total, "ms", System.currentTimeMillis() - t0,

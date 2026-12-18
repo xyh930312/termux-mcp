@@ -1,4 +1,7 @@
 package com.termux.app.mcp.tools.web.render;
+import android.os.Build;
+import java.util.Locale;
+import java.io.ByteArrayOutputStream;
 import com.termux.app.mcp.infra.ui.BridgeUi;
 import com.termux.app.mcp.tools.web.WebOverlayManager;
 import android.content.Context;
@@ -40,7 +43,7 @@ final class WebPageActions {
     /** 预设名 → UA 串；认不出来的当成用户直接给的一整条 UA。 */
     private String resolveUa(String spec) {
         String s = spec == null ? "" : spec.trim();
-        String low = s.toLowerCase(java.util.Locale.ROOT);
+        String low = s.toLowerCase(Locale.ROOT);
         if (s.isEmpty() || low.equals("default") || low.equals("webview")) return null;
         switch (low) {
             case "android": case "mobile": case "chrome":
@@ -85,7 +88,7 @@ final class WebPageActions {
     }
 
     public String js(String code) {
-        final android.webkit.WebView wv = owner.web;
+        final WebView wv = owner.web;
         if (wv == null) return "窗口没开";
         final String[] out = new String[1];
         final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
@@ -114,14 +117,14 @@ final class WebPageActions {
     /** 截当前网页（不是整屏）。走 View.draw，硬件加速内容可能缺失。 */
     public String shot(final String format, final int quality) {
         return owner.onUi(() -> {
-            final android.webkit.WebView wv = owner.web;
+            final WebView wv = owner.web;
             if (wv == null) return Json.obj("error", "窗口没开");
             int w = wv.getWidth(), h = wv.getHeight();
             if (w <= 0 || h <= 0) return Json.obj("error", "窗口还没完成布局");
             android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(
                 w, h, android.graphics.Bitmap.Config.ARGB_8888);
             wv.draw(new android.graphics.Canvas(bmp));
-            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
             boolean jpg = "jpg".equalsIgnoreCase(format) || "jpeg".equalsIgnoreCase(format);
             bmp.compress(jpg ? android.graphics.Bitmap.CompressFormat.JPEG
                              : android.graphics.Bitmap.CompressFormat.PNG,
@@ -136,7 +139,7 @@ final class WebPageActions {
 
     /** 按选择器点击：先把元素滚到视口中央，再按真实坐标派发 DOWN/UP。 */
     public String click(String selector) {
-        final android.webkit.WebView wv = owner.web;
+        final WebView wv = owner.web;
         if (wv == null) return "窗口没开";
         String probe = "(function(){var e=document.querySelector(" + Json.quote(selector) + ");"
             + "if(!e)return '-1,-1,1';e.scrollIntoView({block:'center',inline:'center'});"
@@ -220,9 +223,9 @@ final class WebPageActions {
         return owner.onUi(() -> {
             if (owner.web== null) return "窗口没开";
             android.webkit.WebSettings ws = owner.web.getSettings();
-            if (android.os.Build.VERSION.SDK_INT >= 33) {
+            if (Build.VERSION.SDK_INT >= 33) {
                 ws.setAlgorithmicDarkeningAllowed(on);
-            } else if (android.os.Build.VERSION.SDK_INT >= 29) {
+            } else if (Build.VERSION.SDK_INT >= 29) {
                 ws.setForceDark(on
                     ? android.webkit.WebSettings.FORCE_DARK_ON
                     : android.webkit.WebSettings.FORCE_DARK_OFF);

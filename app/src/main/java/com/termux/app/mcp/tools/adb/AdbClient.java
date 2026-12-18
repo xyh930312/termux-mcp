@@ -1,7 +1,6 @@
 package com.termux.app.mcp.tools.adb;
 import android.content.Context;
 import com.termux.shared.mcp.McpToolSpec;
-import java.util.List;
 
 /** ADB over USB 门面：协议连接、密钥、传输与工具声明分别委托子模块。 */
 public final class AdbClient {
@@ -38,5 +37,4 @@ public final class AdbClient {
     public synchronized String screencap(String localPath, int timeoutMs) throws McpToolSpec.McpError {
         return transfer.screencap(localPath, timeoutMs);
     }
-    public void register(List<McpToolSpec> t) { AdbToolSchemas.register(t); }
 }

@@ -68,8 +68,8 @@ public final class WebGestures {
                         lastLog[0] = now;
                         owner.rlog(tag + " move dxRaw=" + dxRaw + " dyRaw=" + dyRaw
                             + " predW=" + wNew + " predH=" + hNew
-                            + " sx=" + String.format(java.util.Locale.US, "%.4f", sx)
-                            + " sy=" + String.format(java.util.Locale.US, "%.4f", sy)
+                            + " sx=" + String.format(Locale.US, "%.4f", sx)
+                            + " sy=" + String.format(Locale.US, "%.4f", sy)
                             + " frame=" + wParams.width + "@" + wParams.x);
                     }
                     return true;

@@ -1,4 +1,5 @@
 package com.termux.app.mcp.ui.settings;
+import java.util.HashMap;
 import com.termux.app.mcp.infra.BridgePrefs;
 import com.termux.app.mcp.infra.log.BridgeLog;
 import com.termux.app.mcp.infra.log.CrashFiles;
@@ -9,6 +10,7 @@ import com.termux.app.mcp.infra.tunnel.TunnelManager;
 import com.termux.app.mcp.infra.ui.BridgeUi;
 import com.termux.app.mcp.server.TermuxMcpServer;
 import com.termux.app.mcp.server.TermuxToolHost;
+import com.termux.app.TermuxApplication;
 import com.termux.app.mcp.core.ToolStats;
 import com.termux.app.mcp.ui.overlay.IconView;
 import com.termux.app.mcp.ui.overlay.SparkView;
@@ -53,6 +55,8 @@ import java.util.Set;
 
 /** 工具页：工具列表、筛选、详情与测试执行。 */
 public class SettingsToolsScreen extends SettingsServiceScreen {
+    protected ToolStats stats() { return TermuxApplication.mcpDependencies().stats(); }
+
 View buildTools() {
         ScrollView s = page();
         LinearLayout b = body(s);
@@ -169,9 +173,9 @@ void refreshToolsLive() {
         if (allTools.isEmpty()) return;
         try {
             refreshEnabledStat();
-            if (callsStat != null) callsStat.setText(String.valueOf(TermuxToolHost.totalCalls()));
+            if (callsStat != null) callsStat.setText(String.valueOf(stats().totalCalls()));
             if (avgStat != null) {
-                long avg = TermuxToolHost.totalAvg();
+                long avg = stats().totalAvg();
                 avgStat.setText(avg <= 0 ? "—" : avg + "ms");
             }
         } catch (Throwable ignore) {}
@@ -185,12 +189,12 @@ void renderTools() {
             // 服务端 tools/list 仍用带 context 的 host，按 disabled 正常过滤。
             allTools = new TermuxToolHost(null, 60_000L, 600_000L,
                 BridgePrefs.allowDangerous(this),
-                TermuxToolHost.defaultRoots()).listTools();
+                TermuxToolHost.defaultRoots(), TermuxApplication.mcpDependencies()).listTools();
             com.termux.app.TermuxApplication.mcpDependencies().stats().lastCount = allTools.size();
         }
         refreshEnabledStat();
-        callsStat.setText(String.valueOf(TermuxToolHost.totalCalls()));
-        long avg = TermuxToolHost.totalAvg();
+        callsStat.setText(String.valueOf(stats().totalCalls()));
+        long avg = stats().totalAvg();
         avgStat.setText(avg <= 0 ? "—" : avg + "ms");
 
         // chips 文案带数量
@@ -276,7 +280,7 @@ View toolRow(McpToolSpec spec, boolean on) {
         dp2.topMargin = dp(3);
         main.addView(desc, dp2);
 
-        TextView cnt = mono(String.valueOf(TermuxToolHost.callsOf(spec.name)), 10.5f, BridgeUi.TX3);
+        TextView cnt = mono(String.valueOf(stats().callsOf(spec.name)), 10.5f, BridgeUi.TX3);
         LinearLayout.LayoutParams cnp = new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         cnp.rightMargin = dp(6);
@@ -383,7 +387,7 @@ void showToolDetail(McpToolSpec spec) {
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         tgp.topMargin = dp(10);
         hero.addView(tags, tgp);
-        java.util.List<String> tagList = new ArrayList<>();
+        List<String> tagList = new ArrayList<>();
         if (spec.name.startsWith("fs_")) {
             tagList.add("fs");
             tagList.add(shortGroup(groupOf(spec.name)));
@@ -412,15 +416,15 @@ void showToolDetail(McpToolSpec spec) {
         stp.rightMargin = dp(16);
         stp.topMargin = dp(10);
         b.addView(stat, stp);
-        int tcalls = TermuxToolHost.callsOf(spec.name);
-        int terrs = TermuxToolHost.errorsOf(spec.name);
+        int tcalls = stats().callsOf(spec.name);
+        int terrs = stats().errorsOf(spec.name);
         double tsuccess = tcalls == 0 ? 100.0 : (100.0 * (tcalls - terrs) / tcalls);
         if (tsuccess < 0) tsuccess = 0;
         stat.addView(BridgeUi.statCard(this, "CALLS",
             String.valueOf(tcalls), "本次调用"), weight(1f, 0));
         stat.addView(BridgeUi.statCard(this, "SUCCESS",
             String.format(Locale.US, "%.0f%%", tsuccess), "成功率"), weight(1f, 9));
-        long avg = TermuxToolHost.avgOf(spec.name);
+        long avg = stats().avgOf(spec.name);
         stat.addView(BridgeUi.statCard(this, "AVG",
             avg <= 0 ? "—" : avg + "ms", "平均耗时"),
             weight(1f, 9));
@@ -588,7 +592,7 @@ void runTest(McpToolSpec spec) {
                 toast("执行中…");
                 // 用 applicationContext，避免子线程捕获 Activity 造成泄漏；
                 // 补 callBegin/endCall，让 UI 测试调用也进统一日志（否则 detail 全丢、统计却计入）。
-                final android.content.Context appCtx = getApplicationContext();
+                final Context appCtx = getApplicationContext();
                 new Thread(() -> {
                     String out;
                     boolean ok = false;
@@ -599,8 +603,8 @@ void runTest(McpToolSpec spec) {
                         Map<String, Object> args = Json.asObject(req.get("arguments"));
                         out = new TermuxToolHost(appCtx, 60_000L, 600_000L,
                             BridgePrefs.allowDangerous(appCtx),
-                            TermuxToolHost.defaultRoots())
-                            .callTool(spec.name, args == null ? new java.util.HashMap<>() : args);
+                            TermuxToolHost.defaultRoots(), TermuxApplication.mcpDependencies())
+                            .callTool(spec.name, args == null ? new HashMap<>() : args);
                         ok = true;
                     } catch (Throwable e) {
                         BridgeLog.detailFail(e.getMessage());

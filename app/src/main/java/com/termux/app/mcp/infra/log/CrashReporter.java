@@ -1,5 +1,7 @@
 package com.termux.app.mcp.infra.log;
 
+import java.io.ByteArrayOutputStream;
+import java.io.FileInputStream;
 import android.app.ActivityManager;
 import android.content.Context;
 import android.content.pm.PackageInfo;
@@ -136,8 +138,8 @@ public final class CrashReporter {
         try {
             File f = new File(c.getFilesDir(), "mcp-crash.txt");
             if (!f.exists()) return null;
-            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
-            java.io.FileInputStream in = new java.io.FileInputStream(f);
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            FileInputStream in = new FileInputStream(f);
             byte[] buf = new byte[8192];
             int n;
             while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);

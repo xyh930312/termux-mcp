@@ -1,4 +1,8 @@
 package com.termux.app.mcp.tools.web;
+import java.util.LinkedHashMap;
+import android.webkit.WebView;
+import java.util.ArrayList;
+import android.content.Intent;
 import com.termux.app.mcp.infra.log.BridgeLog;
 import com.termux.app.mcp.infra.ui.BridgeUi;
 import com.termux.app.mcp.tools.web.client.WebClients;
@@ -39,7 +43,7 @@ public final class WebOverlayManager {
     public final char WSEP = (char) 1;
     public final char WSEP2 = (char) 2;
     public final java.util.ArrayDeque<String> WATCH_BUF = new java.util.ArrayDeque<>();
-    public final java.util.LinkedHashMap<String, String> WATCH_SEL = new java.util.LinkedHashMap<>();
+    public final LinkedHashMap<String, String> WATCH_SEL = new LinkedHashMap<>();
 
     public final Handler UI = new Handler(Looper.getMainLooper());
     /** 顶栏高度 dp：26 而不是 22，×/– 才有 21dp 的圆按钮空间。 */
@@ -53,7 +57,7 @@ public final class WebOverlayManager {
     public FrameLayout box;
     /** 最小化后的小胶囊。 */
     public LinearLayout pill;
-    public android.webkit.WebView web;
+    public WebView web;
     public WindowManager.LayoutParams params;
 
     public boolean minimized;
@@ -81,13 +85,13 @@ public final class WebOverlayManager {
         public FrameLayout host;
         public FrameLayout box;
         public LinearLayout pill;
-        public android.webkit.WebView web;
+        public WebView web;
         public WindowManager.LayoutParams params;
         public boolean minimized;
         public int sizeW, sizeH, barHeightPx, accentColor;
         public String userAgent;
         public final java.util.ArrayDeque<String> console = new java.util.ArrayDeque<>();
-        public final java.util.ArrayList<String> downloads = new java.util.ArrayList<>();
+        public final ArrayList<String> downloads = new ArrayList<>();
         public int progress = 100;
         public String lastError = "", pageTitle = "", currentUrl = "";
         public View fullscreenView;
@@ -97,7 +101,7 @@ public final class WebOverlayManager {
         public TextView navBack, navFwd;
     }
 
-    public final java.util.LinkedHashMap<String, Win> WINS = new java.util.LinkedHashMap<>();
+    public final LinkedHashMap<String, Win> WINS = new LinkedHashMap<>();
     /** 当前被镜像到静态字段上的窗口，永不为 null。 */
     public Win cur = new Win();
 
@@ -189,7 +193,7 @@ public final class WebOverlayManager {
     }
 
     /** WebView 回调里按 tag 找回自己的窗口，别串到别的窗口上去。 */
-    public Win winOf(android.webkit.WebView v) {
+    public Win winOf(WebView v) {
         if (v != null) {
             Object t = v.getTag();
             if (t instanceof String) {
@@ -200,28 +204,28 @@ public final class WebOverlayManager {
         return cur;
     }
 
-    public void putUrl(android.webkit.WebView v, String url) {
+    public void putUrl(WebView v, String url) {
         Win w = winOf(v);
         if (w == null) return;
         w.currentUrl = url == null ? "" : url;
         if (w == cur) currentUrl = w.currentUrl;
     }
 
-    public void putProgress(android.webkit.WebView v, int p) {
+    public void putProgress(WebView v, int p) {
         Win w = winOf(v);
         if (w == null) return;
         w.progress = p;
         if (w == cur) progress = p;
     }
 
-    public void putTitle(android.webkit.WebView v, String t) {
+    public void putTitle(WebView v, String t) {
         Win w = winOf(v);
         if (w == null) return;
         w.pageTitle = t == null ? "" : t;
         if (w == cur) pageTitle = w.pageTitle;
     }
 
-    public void putError(android.webkit.WebView v, String e) {
+    public void putError(WebView v, String e) {
         Win w = winOf(v);
         if (w == null) return;
         w.lastError = e;
@@ -229,7 +233,7 @@ public final class WebOverlayManager {
     }
 
     /** 按历史可用性刷新顶栏的前进/后退按钮：没得退就置灰。 */
-    public void refreshNav(Win w, android.webkit.WebView v) {
+    public void refreshNav(Win w, WebView v) {
         if (w == null || v == null) return;
         boolean cb, cf;
         try {
@@ -270,7 +274,7 @@ public final class WebOverlayManager {
     // —— 会话态：给 web_info / web_console / web_downloads 用
     public final java.util.ArrayDeque<String> CONSOLE = new java.util.ArrayDeque<>();
     public final int CONSOLE_MAX = 200;
-    public final java.util.ArrayList<String> DOWNLOADS = new java.util.ArrayList<>();
+    public final ArrayList<String> DOWNLOADS = new ArrayList<>();
     public volatile int progress = 100;
     public volatile String lastError = "";
     public volatile String pageTitle = "";
@@ -312,7 +316,7 @@ public final class WebOverlayManager {
     public int lift(int color) { return geometry.lift(color); }
     public void rlog(String s) { geometry.rlog(s); }
     public void clipRound(android.widget.FrameLayout v, int r) { geometry.clipRound(v, r); }
-    public void clipRound(android.webkit.WebView v, int r) { geometry.clipRound(v, r); }
+    public void clipRound(WebView v, int r) { geometry.clipRound(v, r); }
     public int parseColor(String s) { return geometry.parseColor(s); }
 
     void attachResize(View handle, final FrameLayout wHost,
@@ -710,9 +714,9 @@ public final class WebOverlayManager {
                                        android.webkit.WebChromeClient.FileChooserParams params) {
         try {
             BridgeActivity.setFileCallback(cb);
-            android.content.Intent it = new android.content.Intent(app, BridgeActivity.class);
+            Intent it = new Intent(app, BridgeActivity.class);
             it.setAction(BridgeActivity.ACTION_FILE);
-            it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             it.putExtra("multiple",
                 params != null && params.getMode() == android.webkit.WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE);
             String[] accept = params == null ? null : params.getAcceptTypes();

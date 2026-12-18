@@ -1,4 +1,5 @@
 package com.termux.app.mcp.tools.web.client;
+import android.content.Intent;
 import com.termux.app.mcp.infra.log.BridgeLog;
 import com.termux.app.mcp.infra.ui.BridgeUi;
 import com.termux.app.mcp.tools.web.WebOverlayManager;
@@ -68,9 +69,9 @@ public final class WebClients {
             return false;
         }
         try {
-            android.content.Intent it = new android.content.Intent(android.content.Intent.ACTION_VIEW,
+            Intent it = new Intent(Intent.ACTION_VIEW,
                 android.net.Uri.parse(url));
-            it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             owner.app.startActivity(it);
             note("info: 外链已交给系统 " + url);
         } catch (Throwable t) {

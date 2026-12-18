@@ -1,4 +1,8 @@
 package com.termux.app.mcp.tools.web.page;
+import java.util.Iterator;
+import java.util.List;
+import java.util.ArrayList;
+import java.util.Map;
 import com.termux.app.mcp.tools.web.WebOverlayManager;
 import com.termux.shared.mcp.Json;
 import android.webkit.WebView;
@@ -47,7 +51,7 @@ public final class WebWatcher {
 
     /** 只丢掉某个 key 的积压。调用方需持有 mgr.WATCH_BUF 锁。 */
     private void dropKeyLocked(String k) {
-        java.util.Iterator<String> it = mgr.WATCH_BUF.iterator();
+        Iterator<String> it = mgr.WATCH_BUF.iterator();
         while (it.hasNext()) {
             String chunk = it.next();
             int p = chunk.indexOf(mgr.WSEP);
@@ -56,7 +60,7 @@ public final class WebWatcher {
     }
 
     /** 往指定 WebView 注入这一路 observer。主线程调用。 */
-    public String injectWatch(android.webkit.WebView wv, String key, String sel) {
+    public String injectWatch(WebView wv, String key, String sel) {
         if (wv == null) return "窗口没开";
         String code = "(function(){"
             + "window.__mcpWatch=window.__mcpWatch||{};"
@@ -109,7 +113,7 @@ public final class WebWatcher {
         StringBuilder sb = new StringBuilder();
         int n = 0;
         synchronized (mgr.WATCH_BUF) {
-            java.util.Iterator<String> it = mgr.WATCH_BUF.iterator();
+            Iterator<String> it = mgr.WATCH_BUF.iterator();
             while (it.hasNext() && n < cap) {
                 String chunk = it.next();
                 int p = chunk.indexOf(mgr.WSEP);
@@ -189,7 +193,7 @@ public final class WebWatcher {
             return drainWatch(k, all, cap, waited);
         }
         if (act.equals("stop")) {
-            java.util.List<String> ks = new java.util.ArrayList<>();
+            List<String> ks = new ArrayList<>();
             synchronized (mgr.WATCH_SEL) {
                 if (all) {
                     ks.addAll(mgr.WATCH_SEL.keySet());
@@ -202,14 +206,14 @@ public final class WebWatcher {
                 if (all) mgr.WATCH_BUF.clear();
                 else dropKeyLocked(k);
             }
-            java.util.List<android.webkit.WebView> views = new java.util.ArrayList<>();
+            List<WebView> views = new ArrayList<>();
             synchronized (mgr.WINS) {
                 for (WebOverlayManager.Win w : mgr.WINS.values()) {
                     if (w != null && w.web != null && !views.contains(w.web)) views.add(w.web);
                 }
             }
             if (mgr.web != null && !views.contains(mgr.web)) views.add(mgr.web);
-            for (final android.webkit.WebView wv : views) {
+            for (final WebView wv : views) {
                 for (final String kk : ks) {
                     mgr.onUi(() -> {
                         try {
@@ -231,7 +235,7 @@ public final class WebWatcher {
             synchronized (mgr.WATCH_SEL) {
                 if (mgr.WATCH_SEL.isEmpty()) sb.append("未监听");
                 else {
-                    for (java.util.Map.Entry<String, String> en : mgr.WATCH_SEL.entrySet()) {
+                    for (Map.Entry<String, String> en : mgr.WATCH_SEL.entrySet()) {
                         if (sb.length() > 0) sb.append('\n');
                         sb.append(en.getKey())
                             .append(" · 窗口 ").append(selWin(en.getValue()))

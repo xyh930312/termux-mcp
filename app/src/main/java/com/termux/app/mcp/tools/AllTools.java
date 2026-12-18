@@ -30,12 +30,6 @@ public final class AllTools {
 
     public static ToolRegistry build(Context context,
                                      long defaultTimeoutMs, long maxTimeoutMs,
-                                     boolean allowDangerous, List<String> roots) {
-        return build(context, defaultTimeoutMs, maxTimeoutMs, allowDangerous, roots, new ToolDependencies());
-    }
-
-    public static ToolRegistry build(Context context,
-                                     long defaultTimeoutMs, long maxTimeoutMs,
                                      boolean allowDangerous, List<String> roots,
                                      ToolDependencies deps) {
         ToolContext ctx = new ToolContext(context, defaultTimeoutMs, maxTimeoutMs,

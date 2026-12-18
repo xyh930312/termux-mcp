@@ -1,4 +1,5 @@
 package com.termux.app.mcp.ui.overlay;
+import android.widget.LinearLayout;
 import com.termux.app.mcp.infra.ui.BridgeUi;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -275,7 +276,7 @@ public final class IconView extends View {
     public static IconView make(Context c, Kind kind, int sizeDp, int color) {
         IconView v = new IconView(c);
         v.set(kind, color);
-        v.setLayoutParams(new android.widget.LinearLayout.LayoutParams(
+        v.setLayoutParams(new LinearLayout.LayoutParams(
             BridgeUi.dp(c, sizeDp), BridgeUi.dp(c, sizeDp)));
         return v;
     }

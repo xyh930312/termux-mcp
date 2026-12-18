@@ -1,4 +1,5 @@
 package com.termux.app.mcp.ui.settings;
+import java.util.Collections;
 import com.termux.app.mcp.infra.BridgePrefs;
 import com.termux.app.mcp.infra.log.BridgeLog;
 import com.termux.app.mcp.infra.log.CrashFiles;
@@ -119,7 +120,7 @@ public class SettingsBaseActivity extends Activity {
     SessionsScreen sessionsScreen;
     RecyclerView logHost;
     LogAdapter logAdapter;
-    java.util.List<CrashFiles.Item> sceneItems = new java.util.ArrayList<>();
+    List<CrashFiles.Item> sceneItems = new ArrayList<>();
     /** RecyclerView 行视图构建宿主：把适配器的 Item 映射回既有视图构建方法。 */
     /** 来源：桥（BridgeLog）/ 系统（logcat 本进程）。 */
     String logSource = "桥";
@@ -127,7 +128,7 @@ public class SettingsBaseActivity extends Activity {
     /** 增量渲染的脏检查：上一次渲染到哪个 seq、什么时候渲染的。 */
     long lastRenderedSeq = -1;
     long lastRenderAt = 0;
-    final java.util.Set<String> expandedLogs = new java.util.HashSet<>();
+    final Set<String> expandedLogs = new java.util.HashSet<>();
     LinearLayout logChipRow;
     boolean paused;
     boolean follow = true;
@@ -437,7 +438,7 @@ String sampleJson(McpToolSpec spec) {
     }
 
 long p95OfLogs() {
-        java.util.List<Long> costs = new java.util.ArrayList<Long>();
+        List<Long> costs = new ArrayList<Long>();
         // P95 只看最近 400 条即可：更早的耗时对"当前性能"没有参考价值，且省掉全量格式化
         for (String[] p : BridgeLog.rowsLast(400)) {
             long ms = parseLong(p[4], -1);
@@ -447,9 +448,9 @@ long p95OfLogs() {
         return percentile(costs, 95);
     }
 
-static String sig(java.util.Map<String, Integer> m) {
-        java.util.List<String> ks = new java.util.ArrayList<String>(m.keySet());
-        java.util.Collections.sort(ks);
+static String sig(Map<String, Integer> m) {
+        List<String> ks = new ArrayList<String>(m.keySet());
+        Collections.sort(ks);
         StringBuilder sb = new StringBuilder();
         for (String k : ks) sb.append(k).append('=').append(m.get(k)).append(';');
         return sb.toString();
@@ -484,10 +485,10 @@ String[] dateLabels(int days, int[] marks) {
         return out;
     }
 
-long percentile(java.util.List<Long> vals, int pct) {
+long percentile(List<Long> vals, int pct) {
         if (vals.isEmpty()) return 0;
-        java.util.List<Long> cp = new java.util.ArrayList<Long>(vals);
-        java.util.Collections.sort(cp);
+        List<Long> cp = new ArrayList<Long>(vals);
+        Collections.sort(cp);
         int i = (int) Math.ceil(cp.size() * (pct / 100.0)) - 1;
         if (i < 0) i = 0;
         if (i >= cp.size()) i = cp.size() - 1;

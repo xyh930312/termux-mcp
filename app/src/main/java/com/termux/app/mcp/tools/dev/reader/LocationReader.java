@@ -1,4 +1,7 @@
 package com.termux.app.mcp.tools.dev.reader;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Arrays;
 import android.content.Context;
 import android.location.GnssStatus;
 import android.location.Location;
@@ -131,8 +134,8 @@ public final class LocationReader {
         StringBuilder sb = new StringBuilder();
         sb.append("卫星: 共 ").append(n).append(" 颗，参与定位 ").append(used).append(" 颗\n");
 
-        java.util.LinkedHashMap<Integer, int[]> cnt = new java.util.LinkedHashMap<>();
-        java.util.LinkedHashMap<Integer, double[]> snr = new java.util.LinkedHashMap<>();
+        LinkedHashMap<Integer, int[]> cnt = new LinkedHashMap<>();
+        LinkedHashMap<Integer, double[]> snr = new LinkedHashMap<>();
         Integer[] order = new Integer[n];
         for (int i = 0; i < n; i++) {
             order[i] = i;
@@ -146,7 +149,7 @@ public final class LocationReader {
             float cn = s.getCn0DbHz(i);
             if (cn > 0) { b[0] += cn; b[1] = Math.max(b[1], cn); b[2]++; }
         }
-        for (java.util.Map.Entry<Integer, int[]> e : cnt.entrySet()) {
+        for (Map.Entry<Integer, int[]> e : cnt.entrySet()) {
             int ct = e.getKey();
             int[] a = e.getValue();
             double[] b = snr.get(ct);
@@ -157,7 +160,7 @@ public final class LocationReader {
             sb.append('\n');
         }
         // 信噪比最高的 5 颗
-        java.util.Arrays.sort(order, new Comparator<Integer>() {
+        Arrays.sort(order, new Comparator<Integer>() {
             public int compare(Integer x, Integer y) {
                 return Float.compare(s.getCn0DbHz(y), s.getCn0DbHz(x));
             }

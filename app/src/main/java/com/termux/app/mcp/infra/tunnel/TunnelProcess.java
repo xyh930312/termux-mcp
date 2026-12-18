@@ -59,7 +59,8 @@ final class TunnelProcess {
             out.write(body.getBytes(StandardCharsets.UTF_8));
             out.close();
             BridgeLog.i(BridgeLog.TUNNEL, "DNS: 已写入公网 nameserver");
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            BridgeLog.d(BridgeLog.TUNNEL, "写入 resolv.conf 失败: " + e.getMessage());
         }
     }
 
@@ -89,7 +90,8 @@ final class TunnelProcess {
                 Runtime.getRuntime().exec(new String[]{"kill", "-9", n}).waitFor();
                 killed++;
                 BridgeLog.w(BridgeLog.TUNNEL, "清扫孤儿隧道进程 pid=" + pid);
-            } catch (Throwable ignored) {
+            } catch (Throwable e) {
+                BridgeLog.d(BridgeLog.TUNNEL, "检查孤儿进程 pid=" + pid + " 失败: " + e.getMessage());
             }
         }
         return killed;
@@ -107,7 +109,8 @@ final class TunnelProcess {
             for (InetAddress a : addrs) {
                 if (a != null && !a.isLoopbackAddress()) return true;
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            BridgeLog.d(BridgeLog.TUNNEL, "DNS 解析失败 " + host + ": " + e.getMessage());
         }
         return false;
     }

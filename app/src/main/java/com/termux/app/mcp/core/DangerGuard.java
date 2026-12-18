@@ -1,5 +1,6 @@
 package com.termux.app.mcp.core;
 
+import java.util.Locale;
 import com.termux.shared.mcp.McpToolSpec;
 import java.util.regex.Pattern;
 
@@ -16,7 +17,7 @@ final class DangerGuard {
 
     static void checkDangerous(String cmd, boolean allowDangerous) throws McpToolSpec.McpError {
         if (allowDangerous) return;
-        String low = cmd == null ? "" : cmd.toLowerCase(java.util.Locale.ROOT);
+        String low = cmd == null ? "" : cmd.toLowerCase(Locale.ROOT);
         for (String seg : SPLIT_CMDS.split(low)) {
             String s = seg.trim();
             if (s.isEmpty()) continue;

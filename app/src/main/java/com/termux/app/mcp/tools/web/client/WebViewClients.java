@@ -15,19 +15,19 @@ final class WebViewClients {
         private final WebClients clients;
         Client(WebOverlayManager owner, WebClients clients) { this.owner = owner; this.clients = clients; }
         @Override
-        public boolean shouldOverrideUrlLoading(android.webkit.WebView v, String url) {
+        public boolean shouldOverrideUrlLoading(WebView v, String url) {
             return clients.handOff(url) || super.shouldOverrideUrlLoading(v, url);
         }
 
         @Override
-        public void onPageStarted(android.webkit.WebView v, String url, android.graphics.Bitmap fav) {
+        public void onPageStarted(WebView v, String url, android.graphics.Bitmap fav) {
             owner.putUrl(v, url);
             owner.putProgress(v, 0);
             owner.putError(v, "");
         }
 
         @Override
-        public void onPageFinished(android.webkit.WebView v, String url) {
+        public void onPageFinished(WebView v, String url) {
             owner.putUrl(v, url);
             WebOverlayManager.Win w = owner.winOf(v);
             if (w != null && w.progress < 100) owner.putProgress(v, 100);
@@ -36,9 +36,9 @@ final class WebViewClients {
             // 以前无差别重挂，多开时会把这个窗口的 selector 挂到别的窗口去。
             WebOverlayManager.Win self = owner.winOf(v);
             String wid = self != null ? self.id : (owner.cur != null ? owner.cur.id : "");
-            java.util.List<String> keys;
+            List<String> keys;
             synchronized (owner.WATCH_SEL) {
-                keys = new java.util.ArrayList<>(owner.WATCH_SEL.keySet());
+                keys = new ArrayList<>(owner.WATCH_SEL.keySet());
             }
             for (String kk : keys) {
                 String packed;
@@ -52,14 +52,14 @@ final class WebViewClients {
 
         @Override
         @SuppressWarnings("deprecation")
-        public void onReceivedError(android.webkit.WebView v, int code, String desc, String failingUrl) {
+        public void onReceivedError(WebView v, int code, String desc, String failingUrl) {
             String e = "[" + code + "] " + desc + " @ " + failingUrl;
             owner.putError(v, e);
             clients.note("error: " + e);
         }
 
         @Override
-        public boolean onRenderProcessGone(android.webkit.WebView v,
+        public boolean onRenderProcessGone(WebView v,
                                            android.webkit.RenderProcessGoneDetail detail) {
             owner.UI.post(clients::rebuildAfterCrash);
             return true;
@@ -73,12 +73,12 @@ final class WebViewClients {
         private final WebClients clients;
         Chrome(WebOverlayManager owner, WebClients clients) { this.owner = owner; this.clients = clients; }
         @Override
-        public void onProgressChanged(android.webkit.WebView v, int p) {
+        public void onProgressChanged(WebView v, int p) {
             owner.putProgress(v, p);
         }
 
         @Override
-        public void onReceivedTitle(android.webkit.WebView v, String title) {
+        public void onReceivedTitle(WebView v, String title) {
             owner.putTitle(v, title);
         }
 
@@ -90,7 +90,7 @@ final class WebViewClients {
         }
 
         @Override
-        public boolean onShowFileChooser(android.webkit.WebView v,
+        public boolean onShowFileChooser(WebView v,
                                          android.webkit.ValueCallback<android.net.Uri[]> cb,
                                          FileChooserParams params) {
             return owner.openChooser(cb, params);
@@ -100,7 +100,7 @@ final class WebViewClients {
         public void onPermissionRequest(final android.webkit.PermissionRequest req) {
             owner.UI.post(() -> {
                 try {
-                    java.util.List<String> ok = new java.util.ArrayList<>();
+                    List<String> ok = new ArrayList<>();
                     for (String res : req.getResources()) {
                         String perm = null;
                         if (res != null && res.endsWith("AUDIO_CAPTURE")) perm = android.Manifest.permission.RECORD_AUDIO;
@@ -130,13 +130,13 @@ final class WebViewClients {
         }
 
         @Override
-        public boolean onCreateWindow(android.webkit.WebView v, boolean isDialog,
+        public boolean onCreateWindow(WebView v, boolean isDialog,
                                       boolean isUserGesture, android.os.Message resultMsg) {
             // 悬浮窗没有多窗口概念，新窗口一律在当前窗口里打开
-            final android.webkit.WebView tmp = new android.webkit.WebView(owner.app);
+            final WebView tmp = new WebView(owner.app);
             tmp.setWebViewClient(new android.webkit.WebViewClient() {
                 @Override
-                public boolean shouldOverrideUrlLoading(android.webkit.WebView vv, String url) {
+                public boolean shouldOverrideUrlLoading(WebView vv, String url) {
                     if (owner.web != null) owner.web.loadUrl(url);
                     clients.note("info: 新窗口转为当前窗口 " + url);
                     try {
@@ -147,7 +147,7 @@ final class WebViewClients {
                 }
             });
             try {
-                ((android.webkit.WebView.WebViewTransport) resultMsg.obj).setWebView(tmp);
+                ((WebView.WebViewTransport) resultMsg.obj).setWebView(tmp);
                 resultMsg.sendToTarget();
                 return true;
             } catch (Throwable t) {
@@ -193,21 +193,21 @@ final class WebViewClients {
         }
 
         @Override
-        public boolean onJsAlert(android.webkit.WebView v, String url, String msg,
+        public boolean onJsAlert(WebView v, String url, String msg,
                                  final android.webkit.JsResult r) {
             owner.dialog(null, msg, "确定", null, r::confirm, r::cancel);
             return true;
         }
 
         @Override
-        public boolean onJsConfirm(android.webkit.WebView v, String url, String msg,
+        public boolean onJsConfirm(WebView v, String url, String msg,
                                    final android.webkit.JsResult r) {
             owner.dialog(null, msg, "确定", "取消", r::confirm, r::cancel);
             return true;
         }
 
         @Override
-        public boolean onJsPrompt(android.webkit.WebView v, String url, String msg, String def,
+        public boolean onJsPrompt(WebView v, String url, String msg, String def,
                                   final android.webkit.JsPromptResult r) {
             owner.promptDialog(msg, def, r::confirm, r::cancel);
             return true;

@@ -2,7 +2,6 @@ package com.termux.app.mcp.tools.usb;
 import android.content.Context;
 import android.hardware.usb.UsbManager;
 import com.termux.shared.mcp.McpToolSpec;
-import java.util.List;
 
 /** USB 主机桥门面：设备枚举、热插拔、传输与工具声明分别委托子模块。 */
 public final class UsbSession {
@@ -42,5 +41,4 @@ public final class UsbSession {
         return transfer.bulk(endpoint, hex, length, timeoutMs, interrupt);
     }
     public String monitor(boolean clear) { return hotplug.monitor(clear); }
-    public void register(List<McpToolSpec> t) { UsbToolSchemas.register(t); }
 }

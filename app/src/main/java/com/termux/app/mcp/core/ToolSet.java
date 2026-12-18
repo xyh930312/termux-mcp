@@ -35,8 +35,14 @@ public abstract class ToolSet {
      * 子类可覆写以注入横切逻辑（如 web 组的多窗口 select/checkpoint）。
      */
     protected Tool make(final McpToolSpec spec, final Call call) {
+        return make(spec, call, false);
+    }
+
+    /** 允许工具集声明该工具需要在成功调用后记录路径参数。 */
+    protected Tool make(final McpToolSpec spec, final Call call, final boolean logArgs) {
         return new Tool() {
             @Override public McpToolSpec spec() { return spec; }
+            @Override public boolean logArgs() { return logArgs; }
             @Override public String call(Map<String, Object> args) throws McpToolSpec.McpError {
                 return call.run(args);
             }

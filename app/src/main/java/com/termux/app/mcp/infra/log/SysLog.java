@@ -1,5 +1,6 @@
 package com.termux.app.mcp.infra.log;
 
+import java.util.Locale;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
@@ -58,7 +59,7 @@ public final class SysLog {
      * 要动 UI 请自行 post。已探过则 {@code done} 立即执行，不再起进程。
      */
     /** 探测期间进来的回调先排队，探完统一执行 —— 以前直接 return，第二个调用方的回调永远等不到。 */
-    private static final java.util.List<Runnable> PENDING_DONE = new java.util.ArrayList<>();
+    private static final List<Runnable> PENDING_DONE = new ArrayList<>();
 
     public static void probeAdb(final Runnable done) {
         if (adbKnown != null) {
@@ -82,9 +83,9 @@ public final class SysLog {
                 } finally {
                     probing = false;
                 }
-                java.util.List<Runnable> run;
+                List<Runnable> run;
                 synchronized (PENDING_DONE) {
-                    run = new java.util.ArrayList<Runnable>(PENDING_DONE);
+                    run = new ArrayList<Runnable>(PENDING_DONE);
                     PENDING_DONE.clear();
                 }
                 for (Runnable r : run) {
@@ -223,7 +224,7 @@ public final class SysLog {
         List<String> out = runOnce(wrap, lines, grep, true, rawCount);
         // 老机型 logcat 不认 --uid：退回不带过滤（系统本身已限制只能读本 uid）
         if (wrap == null && rawCount[0] <= 1) {
-            String first = out.isEmpty() ? "" : out.get(0).toLowerCase(java.util.Locale.ROOT);
+            String first = out.isEmpty() ? "" : out.get(0).toLowerCase(Locale.ROOT);
             if (out.isEmpty() || first.contains("option") || first.contains("unrecognized")) {
                 out = runOnce(null, lines, grep, false, new int[1]);
             }
@@ -264,7 +265,7 @@ public final class SysLog {
             // 桥日志本来是往 logcat 里扇出一份做镜像的，系统页再把它读回来就是自己抄自己：
             // 一屏几百行 McpBridge.* 会把真正该看的 avc denied / 隧道报错顶没。
             // 只有当用户主动搜 "McpBridge" 时才放行。
-            boolean skipBridge = grep == null || !grep.toLowerCase(java.util.Locale.ROOT).contains("mcpbridge");
+            boolean skipBridge = grep == null || !grep.toLowerCase(Locale.ROOT).contains("mcpbridge");
             String line;
             while ((line = r.readLine()) != null) {
                 rawCount[0]++;

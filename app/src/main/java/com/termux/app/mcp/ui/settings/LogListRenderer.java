@@ -1,8 +1,14 @@
 package com.termux.app.mcp.ui.settings;
+import java.util.List;
+import java.util.ArrayList;
+import java.util.Map;
+import java.util.LinkedHashMap;
+import java.util.HashMap;
+import java.util.Collections;
 import com.termux.app.mcp.infra.log.BridgeLog;
 import com.termux.app.mcp.infra.log.SysLog;
 import com.termux.app.mcp.infra.ui.BridgeUi;
-import com.termux.app.mcp.server.TermuxToolHost;
+import com.termux.app.TermuxApplication;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.ViewGroup;
@@ -42,7 +48,7 @@ final class LogListRenderer {
             // 源没变就复用解析结果：正则 + 聚合原来每次渲染都全量重算
             long at = SysLog.cacheAt();
             if (owner.sysParsedRows != null && at == owner.sysParsedAt) return owner.sysParsedRows;
-            java.util.List<String> lines = SysLog.cached();
+            List<String> lines = SysLog.cached();
             String[][] out = new String[lines.size()][];
             for (int i = 0; i < out.length; i++) {
                 String l = lines.get(i);
@@ -89,14 +95,14 @@ final class LogListRenderer {
         // 搜索先过一遍：计数和列表必须基于同一份过滤结果，
         // 否则出现"全部 429"但列表只有几十条的错位
         // 顺序很重要：先折叠，再搜索。反过来搜同一句话时会把刚合掉的重复行又放回来。
-        java.util.List<String[]> all = new java.util.ArrayList<String[]>(raw.length);
+        List<String[]> all = new ArrayList<String[]>(raw.length);
         for (String[] r : raw) all.add(r);
         final int rawCount = all.size();
         if ("系统".equals(owner.logSource) && all.size() > 1) all = collapseSys(all);
         // 缓冲总数（折叠后、筛选前）——它不该跟着搜索框变，否则搜不到时 ENTRIES 显示 0 像丢日志
         final int buffered = all.size();
 
-        java.util.List<String[]> rows = new java.util.ArrayList<String[]>(all.size());
+        List<String[]> rows = new ArrayList<String[]>(all.size());
         int info = 0;
         int debug = 0;
         int warn = 0;
@@ -120,7 +126,7 @@ final class LogListRenderer {
         String subText = !owner.searchKey.isEmpty() ? "匹配 " + rows.size() + " 条"
             : (totalBuffered > buffered ? "显示最近 " + buffered + " 条" : "缓冲条目");
         String rateText = "系统".equals(owner.logSource) ? "—" : rate + "/min";
-        stats.updateEntries(totalBuffered, subText, rateText, TermuxToolHost.totalErrors());
+        stats.updateEntries(totalBuffered, subText, rateText, TermuxApplication.mcpDependencies().stats().totalErrors());
 
         if (owner.logChipRow != null) {
             owner.logChipRow.removeAllViews();
@@ -153,7 +159,7 @@ final class LogListRenderer {
         }
 
         final int LIMIT = 200;
-        java.util.List<String[]> list = new java.util.ArrayList<>();
+        List<String[]> list = new ArrayList<>();
         int matched = 0;
         for (int i = rows.size() - 1; i >= 0; i--) {
             String[] p = rows.get(i);
@@ -161,7 +167,7 @@ final class LogListRenderer {
             matched++;
             if (list.size() < LIMIT) list.add(p);
         }
-        java.util.List<LogAdapter.Item> items = new java.util.ArrayList<LogAdapter.Item>();
+        List<LogAdapter.Item> items = new ArrayList<LogAdapter.Item>();
         StringBuilder cap = new StringBuilder();
         if (list.isEmpty()) {
             boolean searching = !owner.searchKey.isEmpty();
@@ -180,14 +186,14 @@ final class LogListRenderer {
             items.add(LogAdapter.Item.empty(title, sub));
         } else {
             // 按分钟分组：每组作为一个整体 item，视觉与原 LinearLayout 版一致
-            java.util.List<String[]> group = null;
+            List<String[]> group = null;
             String minute = null;
             for (String[] p : list) {
                 String m = p[0].length() >= 5 ? p[0].substring(0, 5) : p[0];
                 if (!m.equals(minute)) {
                     if (group != null) items.add(LogAdapter.Item.group(group));
                     minute = m;
-                    group = new java.util.ArrayList<String[]>();
+                    group = new ArrayList<String[]>();
                     group.add(p);
                 } else {
                     group.add(p);
@@ -225,11 +231,11 @@ final class LogListRenderer {
      * 497 条里往往只有 5 件事。这里只折叠"连续且同消息"的段，数字和十六进制先归一化，
      * 免得 0000000… 长度不同就被当成新消息。次数写进 p[5] 前缀 x，渲染时变成徽标。
      */
-    java.util.List<String[]> collapseSys(java.util.List<String[]> rows) {
+    List<String[]> collapseSys(List<String[]> rows) {
         // 一开始只合并"连续相同"，结果你截图里那三条 LayerState 中间夹了别的行就漏掉了。
         // 改成全局聚合：同一句话不管隔多远都算一条，时间推进到最近一次，次数记在 x 前缀里。
-        java.util.Map<String, String[]> agg = new java.util.LinkedHashMap<String, String[]>();
-        java.util.Map<String, Integer> cnt = new java.util.HashMap<String, Integer>();
+        Map<String, String[]> agg = new LinkedHashMap<String, String[]>();
+        Map<String, Integer> cnt = new HashMap<String, Integer>();
         for (String[] p : rows) {
             String key = p[1] + "|" + p[2]
                 .replaceAll("\\d+\\.\\d+", "#")      // 0.5 和 0 要归一类，否则 maskColor3/4 会被拆成两族
@@ -249,9 +255,9 @@ final class LogListRenderer {
                 cnt.put(key, n);
             }
         }
-        java.util.List<String[]> out = new java.util.ArrayList<String[]>(agg.values());
+        List<String[]> out = new ArrayList<String[]>(agg.values());
         // 正序输出：下面 list 是倒着取的，这里必须保持旧→新
-        java.util.Collections.sort(out, (a, b) -> a[0].compareTo(b[0]));
+        Collections.sort(out, (a, b) -> a[0].compareTo(b[0]));
         return out;
     }
 

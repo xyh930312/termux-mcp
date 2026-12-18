@@ -1,4 +1,6 @@
 package com.termux.app.mcp.core;
+import java.util.ArrayList;
+import java.nio.file.Path;
 import com.termux.shared.mcp.McpToolSpec;
 import android.content.Context;
 import java.io.File;
@@ -32,7 +34,7 @@ public final class ToolContext {
 
     public static String[] permList(String values) {
         if (values == null || values.trim().isEmpty()) return new String[0];
-        java.util.List<String> out = new java.util.ArrayList<>();
+        List<String> out = new ArrayList<>();
         for (String raw : values.split("[,，\\s]+")) {
             String v = raw.trim().toLowerCase();
             if (v.isEmpty()) continue;
@@ -73,7 +75,7 @@ public final class ToolContext {
     public static String hex(byte[] d) { return ToolFiles.hex(d); }
     public static String tail(String s, int max) { return ToolFiles.tail(s, max); }
     public static List<String> defaultRoots() { return ToolFiles.defaultRoots(); }
-    public static void copyTree(java.nio.file.Path src, java.nio.file.Path dst, boolean overwrite) throws Exception {
+    public static void copyTree(Path src, Path dst, boolean overwrite) throws Exception {
         ToolFiles.copyTree(src, dst, overwrite);
     }
 }

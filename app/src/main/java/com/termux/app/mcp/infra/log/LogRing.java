@@ -1,5 +1,6 @@
 package com.termux.app.mcp.infra.log;
 
+import java.util.Arrays;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -93,8 +94,8 @@ final class LogRing {
     static long lastSeq() { return SEQ.get(); }
     static void clear() {
         synchronized (LOCK) {
-            java.util.Arrays.fill(MAIN, null);
-            java.util.Arrays.fill(RESERVED, null);
+            Arrays.fill(MAIN, null);
+            Arrays.fill(RESERVED, null);
             head = size = rHead = rSize = 0;
         }
     }

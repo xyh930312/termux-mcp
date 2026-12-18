@@ -1,5 +1,6 @@
 package com.termux.app.mcp.core;
 
+import android.text.TextUtils;
 import com.termux.app.mcp.infra.TermuxEnv;
 import com.termux.shared.mcp.Json;
 import com.termux.shared.mcp.McpToolSpec;
@@ -26,7 +27,7 @@ final class PathGuard {
         if (roots == null || roots.isEmpty()) return;
         if (within(roots, canonical(f.getPath()))) return;
         throw new McpToolSpec.McpError(-32001, "路径越界: " + TermuxEnv.pretty(f.getPath())
-            + "\n允许的范围: " + android.text.TextUtils.join("、", roots), "out_of_root");
+            + "\n允许的范围: " + TextUtils.join("、", roots), "out_of_root");
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.termux.app.mcp.infra.tunnel;
 
+import com.termux.app.mcp.infra.log.BridgeLog;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
@@ -78,8 +79,9 @@ public final class ProcessHost {
                 if (g != gen) return;
                 sink.onLine(g, line);
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
             // 流被关闭属于正常收尾
+            BridgeLog.d(BridgeLog.TUNNEL, "读取隧道输出失败 gen=" + g + ": " + e.getMessage());
         } finally {
             try {
                 if (br != null) br.close();
@@ -123,14 +125,16 @@ public final class ProcessHost {
             }
             try {
                 p.destroyForcibly();
-            } catch (Throwable ignored) {
+            } catch (Throwable e) {
+                BridgeLog.d(BridgeLog.TUNNEL, "destroyForcibly 失败 pid=" + pid + ": " + e.getMessage());
             }
             if (waitDead(p, 2000)) {
                 return;
             }
             kill9(pid);
             waitDead(p, 1500);
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            BridgeLog.d(BridgeLog.TUNNEL, "终止隧道进程失败: " + e.getMessage());
         }
     }
 
@@ -178,7 +182,8 @@ public final class ProcessHost {
         if (cmd == null || !cmd.contains("cloudflared")) return;
         try {
             Runtime.getRuntime().exec(new String[]{"kill", "-9", String.valueOf(pid)}).waitFor();
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            BridgeLog.d(BridgeLog.TUNNEL, "kill -9 隧道进程失败 pid=" + pid + ": " + e.getMessage());
         }
     }
 

@@ -4,7 +4,7 @@ import com.termux.app.mcp.infra.log.CrashFiles;
 import com.termux.app.mcp.infra.log.Entry;
 import com.termux.app.mcp.infra.log.SysLog;
 import com.termux.app.mcp.infra.ui.BridgeUi;
-import com.termux.app.mcp.server.TermuxToolHost;
+import com.termux.app.TermuxApplication;
 import com.termux.app.mcp.ui.overlay.IconView;
 import android.app.AlertDialog;
 import android.graphics.Typeface;
@@ -31,10 +31,10 @@ final class CrashSceneView {
             ? ((ScrollView) owner.logsScroll).getScrollY() : 0;
 
         owner.sceneItems = CrashFiles.list(owner);
-        stats.updateScene(owner.sceneItems.size(), TermuxToolHost.totalErrors());
+        stats.updateScene(owner.sceneItems.size(), TermuxApplication.mcpDependencies().stats().totalErrors());
         if (owner.logChipRow != null) owner.logChipRow.removeAllViews();
 
-        java.util.List<LogAdapter.Item> items = new java.util.ArrayList<LogAdapter.Item>();
+        List<LogAdapter.Item> items = new ArrayList<LogAdapter.Item>();
         if (owner.sceneItems.isEmpty()) {
             items.add(LogAdapter.Item.empty("没有崩溃记录",
                 "到现在没有闪退，也没有主线程卡死。是确实没发生，不是没抓到。"));

@@ -58,7 +58,7 @@ public final class WebPages {
                 + "\ncanBack: " + canBack + "  canForward: " + canForward
                 + "\nshowing: " + (owner.host != null) + "  minimized: " + owner.minimized
                 + "\naccent: " + (owner.accentColor == 0 ? "default"
-                    : String.format(java.util.Locale.ROOT, "#%06X", owner.accentColor & 0xFFFFFF))
+                    : String.format(Locale.ROOT, "#%06X", owner.accentColor & 0xFFFFFF))
                 + "\nlastError: " + (owner.lastError== null || owner.lastError.isEmpty() ? "(无)" : owner.lastError)
                 + "\npermissions: " + owner.permissionState()
                 + "\nconsoleLines: " + owner.CONSOLE.size();

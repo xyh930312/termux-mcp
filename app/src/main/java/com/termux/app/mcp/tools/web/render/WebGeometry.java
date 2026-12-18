@@ -1,4 +1,5 @@
 package com.termux.app.mcp.tools.web.render;
+import java.io.File;
 import com.termux.app.mcp.infra.log.BridgeLog;
 import com.termux.app.mcp.infra.ui.BridgeUi;
 import com.termux.app.mcp.tools.web.WebOverlayManager;
@@ -161,7 +162,7 @@ public final class WebGeometry {
     /** 解析 #RGB / #RRGGBB / #AARRGGBB / 0x 前缀 / 颜色名；失败返回 0。 */
     public int parseColor(String s) {
         if (s == null) return 0;
-        s = s.trim().toLowerCase(java.util.Locale.ROOT);
+        s = s.trim().toLowerCase(Locale.ROOT);
         if (s.isEmpty()) return 0;
         switch (s) {
             case "green": case "绿": return BridgeUi.G;
@@ -210,9 +211,9 @@ public final class WebGeometry {
     public void rlog(String s) {
         BridgeLog.detail(s);
         try {
-            java.io.File dir = new java.io.File("/data/data/com.termux/files/home/.mcp");
+            File dir = new File("/data/data/com.termux/files/home/.mcp");
             if (!dir.exists()) dir.mkdirs();
-            java.io.File f = new java.io.File(dir, "resize.log");
+            File f = new File(dir, "resize.log");
             if (f.length() > 300_000L) f.delete();
             java.io.FileWriter w = new java.io.FileWriter(f, true);
             w.write(android.text.format.DateFormat.format("HH:mm:ss", System.currentTimeMillis())

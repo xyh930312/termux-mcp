@@ -356,7 +356,7 @@ void fillShare() {
         if (epVal instanceof TextView) {
             TextView tv = (TextView) epVal;
             tv.setMaxWidth(dp(190));
-            tv.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            tv.setEllipsize(TextUtils.TruncateAt.MIDDLE);
             tv.setSingleLine(true);
         }
         epRow.setOnClickListener(v -> {

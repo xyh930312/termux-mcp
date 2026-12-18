@@ -1,4 +1,5 @@
 package com.termux.app.mcp.tools.dev.reader;
+import java.util.LinkedHashMap;
 import android.app.KeyguardManager;
 import android.content.ContentResolver;
 import android.content.Context;
@@ -108,7 +109,7 @@ class DevicePanelReader {
     String mem() {
         StringBuilder sb = new StringBuilder("[内存]\n");
         try {
-            java.util.LinkedHashMap<String, Long> m = new java.util.LinkedHashMap<>();
+            LinkedHashMap<String, Long> m = new LinkedHashMap<>();
             java.io.BufferedReader br = new java.io.BufferedReader(new java.io.FileReader("/proc/meminfo"));
             String line;
             while ((line = br.readLine()) != null) {
@@ -134,7 +135,7 @@ class DevicePanelReader {
                 sb.append("Swap: ").append((st - sf) / 1024).append(" / ").append(st / 1024).append(" MB\n");
             }
             try {
-                String z = DevSupport.readText(new java.io.File("/sys/block/zram0/disksize")).trim();
+                String z = DevSupport.readText(new File("/sys/block/zram0/disksize")).trim();
                 if (!z.isEmpty()) {
                     sb.append("ZRAM: ").append(Long.parseLong(z) / 1024 / 1024).append(" MB\n");
                 }

@@ -32,14 +32,14 @@ public final class BleBridge {
         @JavascriptInterface
         public String copy(final String text) {
             try {
-                final android.content.Context ctx = mgr.app;
+                final Context ctx = mgr.app;
                 if (ctx == null) return "没有上下文";
                 final String t = text == null ? "" : text;
                 new android.os.Handler(android.os.Looper.getMainLooper()).post(new Runnable() {
                     public void run() {
                         try {
                             android.content.ClipboardManager cm =
-                                (android.content.ClipboardManager) ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE);
+                                (android.content.ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE);
                             cm.setPrimaryClip(android.content.ClipData.newPlainText("termux-mcp", t));
                             mgr.lastError= "";
                         } catch (Throwable e) {

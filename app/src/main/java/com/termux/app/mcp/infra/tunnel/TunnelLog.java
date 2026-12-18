@@ -1,4 +1,8 @@
 package com.termux.app.mcp.infra.tunnel;
+import java.util.Locale;
+import java.util.List;
+import java.util.ArrayList;
+import java.util.Collections;
 import com.termux.app.mcp.infra.TermuxEnv;
 import java.io.File;
 import java.io.FileWriter;
@@ -15,7 +19,7 @@ public final class TunnelLog {
     private static final int KEEP_DAYS = 3;
     private static final long MAX_BYTES = 256 * 1024;
     private static final java.text.SimpleDateFormat TS =
-        new java.text.SimpleDateFormat("MM-dd HH:mm:ss.SSS", java.util.Locale.US);
+        new java.text.SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US);
     /** cloudflared 自己带 ISO 时间戳的行不再补前缀，免得一行两个时间。 */
     private static final java.util.regex.Pattern HAS_ISO =
         java.util.regex.Pattern.compile("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}");
@@ -26,7 +30,7 @@ public final class TunnelLog {
     public static synchronized void append(String msg) {
         if (msg == null) return;
         try {
-            String day = new java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US)
+            String day = new java.text.SimpleDateFormat("yyyyMMdd", Locale.US)
                 .format(new java.util.Date());
             File f = new File(TermuxEnv.HOME, "tunnel-" + day + ".log");
             if (f.length() > MAX_BYTES) {
@@ -57,13 +61,13 @@ public final class TunnelLog {
         File dir = new File(TermuxEnv.HOME);
         File[] all = dir.listFiles();
         if (all == null) return;
-        java.util.List<File> mine = new java.util.ArrayList<File>();
+        List<File> mine = new ArrayList<File>();
         for (File f : all) {
             if (f.isFile() && f.getName().startsWith("tunnel-")
                 && !f.getName().endsWith(".1")) mine.add(f);
         }
         if (mine.size() <= KEEP_DAYS) return;
-        java.util.Collections.sort(mine, (a, b) -> a.getName().compareTo(b.getName()));
+        Collections.sort(mine, (a, b) -> a.getName().compareTo(b.getName()));
         for (int i = 0; i < mine.size() - KEEP_DAYS; i++) {
             //noinspection ResultOfMethodCallIgnored
             mine.get(i).delete();

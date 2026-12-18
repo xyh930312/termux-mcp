@@ -40,10 +40,10 @@ final class SessionsListRenderer {
 
     void renderSessions() {
         if (owner.sessHost == null) return;
-        java.util.List<String[]> rows = com.termux.app.TermuxApplication.mcpDependencies().sessions().listSessions();
+        List<String[]> rows = com.termux.app.TermuxApplication.mcpDependencies().sessions().listSessions();
         int alive = 0;
         for (String[] r : rows) if (Boolean.parseBoolean(r[1])) alive++;
-        java.util.List<String[]> endedRows = com.termux.app.TermuxApplication.mcpDependencies().sessions().recentEnded();
+        List<String[]> endedRows = com.termux.app.TermuxApplication.mcpDependencies().sessions().recentEnded();
         if (sessLiveCount != null) sessLiveCount.setText(pad2(alive));
         if (sessEndedCount != null) sessEndedCount.setText(pad2(endedRows.size()));
 
@@ -119,7 +119,7 @@ final class SessionsListRenderer {
     
 
     /** 计算会话状态签名：会话 id / alive / ended 数量任一变化都会触发重建。 */
-    private String sessionSig(java.util.List<String[]> rows, java.util.List<String[]> ended) {
+    private String sessionSig(List<String[]> rows, List<String[]> ended) {
         StringBuilder sb = new StringBuilder();
         for (String[] r : rows) sb.append(r[0]).append(':').append(r[1]).append(';');
         sb.append('|').append(ended.size());
@@ -130,8 +130,8 @@ final class SessionsListRenderer {
     public void refreshSessionsLive() {
         if (owner.sessStatCards == null || owner.sessLive == null) return;
         try {
-            java.util.List<String[]> rows = com.termux.app.TermuxApplication.mcpDependencies().sessions().listSessions();
-            java.util.List<String[]> ended = com.termux.app.TermuxApplication.mcpDependencies().sessions().recentEnded();
+            List<String[]> rows = com.termux.app.TermuxApplication.mcpDependencies().sessions().listSessions();
+            List<String[]> ended = com.termux.app.TermuxApplication.mcpDependencies().sessions().recentEnded();
             int alive = 0;
             for (String[] r : rows) if (Boolean.parseBoolean(r[1])) alive++;
             if (sessLiveCount != null) sessLiveCount.setText(pad2(alive));

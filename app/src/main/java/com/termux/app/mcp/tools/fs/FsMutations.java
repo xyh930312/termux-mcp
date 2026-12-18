@@ -1,4 +1,5 @@
 package com.termux.app.mcp.tools.fs;
+import java.io.IOException;
 import com.termux.app.mcp.core.ToolContext;
 import com.termux.app.mcp.infra.TermuxEnv;
 import com.termux.shared.mcp.Json;
@@ -115,7 +116,7 @@ final class FsMutations {
             } else {
                 File parent = to.getParentFile();
                 if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
-                    throw new java.io.IOException("建不了父目录: " + parent);
+                    throw new IOException("建不了父目录: " + parent);
                 }
                 Files.copy(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING);
             }

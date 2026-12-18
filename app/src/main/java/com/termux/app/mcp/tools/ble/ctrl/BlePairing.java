@@ -35,7 +35,7 @@ public final class BlePairing {
                 : mode == BluetoothAdapter.SCAN_MODE_CONNECTABLE ? "可被连接" : "不可见";
             sb.append("scanMode: ").append(m).append(" (").append(mode).append(")\n");
             sb.append("state: ").append(mgr.adapter.getState()).append('\n');
-            java.util.Set<BluetoothDevice> b = mgr.adapter.getBondedDevices();
+            Set<BluetoothDevice> b = mgr.adapter.getBondedDevices();
             sb.append("bonded: ").append(b == null ? 0 : b.size()).append('\n');
             sb.append("discovering: ").append(mgr.adapter.isDiscovering()).append('\n');
             boolean le = mgr.app != null && mgr.app.getPackageManager().hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE);
@@ -52,7 +52,7 @@ public final class BlePairing {
         mgr.ensure(null);
         if (mgr.adapter== null) return "没有蓝牙适配器";
         if (!mgr.hasPerms()) return "缺权限：" + mgr.grantedState() + "；先 ble_grant";
-        java.util.Set<BluetoothDevice> set;
+        Set<BluetoothDevice> set;
         try {
             set = mgr.adapter.getBondedDevices();
         } catch (Throwable e) {

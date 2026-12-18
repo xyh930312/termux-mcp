@@ -1,5 +1,7 @@
 package com.termux.app.mcp.tools.ble;
 
+import android.content.Context;
+import java.util.LinkedHashMap;
 import android.annotation.SuppressLint;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothGatt;
@@ -17,10 +19,10 @@ final class BleGattOps {
     private final BleManager m;
     BleGattOps(BleManager m) { this.m = m; }
 
-    private void ensure(android.content.Context c) { m.ensure(c); }
+    private void ensure(Context c) { m.ensure(c); }
     private BluetoothGatt gattOf(String a) { return m.gattOf(a); }
-    private java.util.LinkedHashMap<String, BluetoothGattCharacteristic> charsOf(String a) { return m.charsOf(a); }
-    private BluetoothGattCharacteristic find(java.util.LinkedHashMap<String, BluetoothGattCharacteristic> t, String s, String c) { return m.find(t, s, c); }
+    private LinkedHashMap<String, BluetoothGattCharacteristic> charsOf(String a) { return m.charsOf(a); }
+    private BluetoothGattCharacteristic find(LinkedHashMap<String, BluetoothGattCharacteristic> t, String s, String c) { return m.find(t, s, c); }
     private void beginOp(String k) { m.beginOp(k); }
     private void endOp(String k) { m.endOp(k); }
     private void log(String s) { m.log(s); }

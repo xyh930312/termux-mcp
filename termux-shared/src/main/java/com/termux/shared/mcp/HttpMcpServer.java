@@ -103,7 +103,8 @@ public final class HttpMcpServer {
         final String msg = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}";
         try {
             broadcaster().execute(() -> broadcast(msg));
-        } catch (RejectedExecutionException ignored) {
+        } catch (RejectedExecutionException e) {
+            logger.log("debug", "SSE 广播线程池已关闭，忽略通知: " + e.getMessage());
         }
     }
 
@@ -180,9 +181,12 @@ public final class HttpMcpServer {
             o.write(head.getBytes("UTF-8"));
             o.write(body);
             o.flush();
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            logger.log("debug", "写入 503 响应失败: " + e.getMessage());
         } finally {
-            try { socket.close(); } catch (Throwable ignored) {}
+            try { socket.close(); } catch (Throwable e) {
+                logger.log("debug", "关闭 503 socket 失败: " + e.getMessage());
+            }
         }
     }
 
@@ -313,7 +317,8 @@ public final class HttpMcpServer {
                 int length = 0;
                 try {
                     length = Integer.parseInt(headers.getOrDefault("content-length", "0"));
-                } catch (NumberFormatException ignored) {
+                } catch (NumberFormatException e) {
+                    logger.log("debug", "content-length 非法: " + headers.get("content-length"));
                 }
                 if (length <= 0 || length > MAX_BODY) {
                     logger.log("warn", "400 请求体长度异常：" + length + "（上限 " + MAX_BODY + "）");
@@ -383,7 +388,8 @@ public final class HttpMcpServer {
         } finally {
             try {
                 socket.close();
-            } catch (IOException ignored) {
+            } catch (IOException e) {
+                logger.log("debug", "关闭连接 socket 失败: " + e.getMessage());
             }
         }
     }

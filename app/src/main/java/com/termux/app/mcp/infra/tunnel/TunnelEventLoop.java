@@ -254,7 +254,8 @@ final class TunnelEventLoop implements ProcessHost.Sink {
         BridgePrefs.setLastError(c, "本地 " + port + " 无响应，正在拉起 MCP 服务（隧道不动）");
         try {
             com.termux.app.mcp.server.TermuxMcpServer.restartMcpOnly(c);
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            BridgeLog.d(BridgeLog.TUNNEL, "仅重启 MCP 服务失败: " + e.getMessage());
         }
     }
 

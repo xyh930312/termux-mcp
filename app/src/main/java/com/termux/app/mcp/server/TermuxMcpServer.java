@@ -1,4 +1,5 @@
 package com.termux.app.mcp.server;
+import java.util.Locale;
 import com.termux.app.mcp.infra.BridgePrefs;
 import com.termux.app.mcp.infra.TokenStore;
 import com.termux.app.mcp.infra.log.BridgeLog;
@@ -55,8 +56,10 @@ public final class TermuxMcpServer {
 
         List<String> roots = TermuxToolHost.defaultRoots();
 
+        com.termux.app.mcp.tools.ToolDependencies deps =
+            com.termux.app.TermuxApplication.mcpDependencies();
         TermuxToolHost host = new TermuxToolHost(
-            context, 60_000L, 600_000L, BridgePrefs.allowDangerous(context), roots);
+            context, 60_000L, 600_000L, BridgePrefs.allowDangerous(context), roots, deps);
 
         HttpMcpServer candidate = new HttpMcpServer(bind, port, TokenStore.read(context), host,
             new HttpMcpServer.Log() {
@@ -108,7 +111,8 @@ public final class TermuxMcpServer {
         }
         List<String> roots = TermuxToolHost.defaultRoots();
         server.setHost(new TermuxToolHost(context, 60_000L, 600_000L,
-            BridgePrefs.allowDangerous(context), roots));
+            BridgePrefs.allowDangerous(context), roots,
+            com.termux.app.TermuxApplication.mcpDependencies()));
         BridgeLog.i(BridgeLog.SERVER, "工具宿主已热替换 · 高危="
             + (BridgePrefs.allowDangerous(context) ? "允许" : "拦截"));
     }
@@ -146,7 +150,7 @@ public final class TermuxMcpServer {
     /** 把协议层传上来的小写 level 映射成日志等级，不再靠中文关键词猜。 */
     private static BridgeLog.Level mapLevel(String level) {
         if (level == null) return BridgeLog.INFO;
-        String l = level.trim().toLowerCase(java.util.Locale.ROOT);
+        String l = level.trim().toLowerCase(Locale.ROOT);
         if (l.startsWith("err") || l.startsWith("fatal")) return BridgeLog.ERROR;
         if (l.startsWith("warn")) return BridgeLog.WARN;
         if (l.startsWith("deb") || l.startsWith("trace")) return BridgeLog.DEBUG;
@@ -167,12 +171,12 @@ public final class TermuxMcpServer {
      * 下次启动如果文件还在，说明上次是被系统杀掉或崩了——以前完全没有依据判断这一点。
      */
     private static void markAlive(Context c) {
-        java.io.File f = new java.io.File(c.getFilesDir(), "mcp-alive");
+        File f = new File(c.getFilesDir(), "mcp-alive");
         try {
             if (f.exists()) {
                 BridgeLog.w(BridgeLog.BOOT, "上次未正常退出（进程被系统回收或崩溃），本次重启");
             }
-            java.io.FileOutputStream out = new java.io.FileOutputStream(f, false);
+            FileOutputStream out = new FileOutputStream(f, false);
             out.write(String.valueOf(System.currentTimeMillis()).getBytes("UTF-8"));
             out.close();
         } catch (Throwable t) {
@@ -182,7 +186,7 @@ public final class TermuxMcpServer {
 
     private static void clearAlive(Context c) {
         try {
-            new java.io.File(c.getFilesDir(), "mcp-alive").delete();
+            new File(c.getFilesDir(), "mcp-alive").delete();
         } catch (Throwable ignored) {
         }
     }

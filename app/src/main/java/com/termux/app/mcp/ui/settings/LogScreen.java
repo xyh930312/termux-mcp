@@ -3,7 +3,7 @@ import com.termux.app.mcp.infra.log.BridgeLog;
 import com.termux.app.mcp.infra.log.CrashFiles;
 import com.termux.app.mcp.infra.log.SysLog;
 import com.termux.app.mcp.infra.ui.BridgeUi;
-import com.termux.app.mcp.server.TermuxToolHost;
+import com.termux.app.TermuxApplication;
 import com.termux.app.mcp.ui.overlay.IconView;
 import android.app.AlertDialog;
 import android.view.Gravity;
@@ -122,7 +122,7 @@ public final class LogScreen {
                 } else {
                     BridgeLog.clear();
                     // 统计页那三张卡、排行、错误分布都读内存，不清掉会显得"清空没生效"
-                    TermuxToolHost.clearStats();
+                    TermuxApplication.mcpDependencies().stats().clear();
                     owner.toast("已清空日志与本次运行统计");
                     LogScreen.this.rebuildLogsPage();
                 }

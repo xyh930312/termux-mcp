@@ -166,7 +166,7 @@ public final class BleManager {
         }
     }
 
-    /** 由工具宿主在构造时注入 App Context；没有它 adapter/scanner 都建不起来。 */
+    /** 由 Application 启动时显式注入 App Context；没有它 adapter/scanner 都建不起来。 */
     public void init(Context c) {
         ensure(c);
     }

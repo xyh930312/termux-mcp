@@ -1,7 +1,8 @@
 package com.termux.app.mcp.server;
+
 import com.termux.app.mcp.core.Tool;
-import com.termux.app.mcp.core.ToolStats;
 import com.termux.app.mcp.core.ToolRegistry;
+import com.termux.app.mcp.core.ToolStats;
 import com.termux.app.mcp.infra.BridgePrefs;
 import com.termux.app.mcp.infra.TermuxEnv;
 import com.termux.app.mcp.infra.log.BridgeLog;
@@ -15,41 +16,32 @@ import android.content.Context;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * 工具宿主：清单（含停用过滤）、分发（统计 / 失败计数 / 耗时）、roots 默认值。
  *
  * <p>工具实现已全部迁到 {@link ToolRegistry}（由 AllTools 构建）。危险命令拦截、
- * 路径越界、会话与文件参数读取等能力统一在 {@link ToolContext}，本类不再持有
- * 任何工具实现，也不再做安全判断。</p>
+ * 路径越界、会话与文件参数读取等能力统一在 {@link com.termux.app.mcp.core.ToolContext}，
+ * 本类不再持有任何工具实现，也不再做安全判断。</p>
+ *
+ * <p>依赖由 {@link ToolDependencies} 通过构造参数注入，内部不再访问全局依赖容器，
+ * 构造过程也不做 BLE 等硬件初始化副作用。</p>
  */
 public final class TermuxToolHost implements McpToolSpec.Host {
 
     private final Context context;
-
-    /** 统计数据由 ToolStats 实例持有；此处保留静态门面兼容 UI / server 层。 */
-    private static ToolStats stats() { return com.termux.app.TermuxApplication.mcpDependencies().stats(); }
-
-    public static int callsOf(String name) { return stats().callsOf(name); }
-    public static int errorsOf(String name) { return stats().errorsOf(name); }
-    public static long avgOf(String name) { return stats().avgOf(name); }
-    public static java.util.Map<String, Integer> callsSnapshot() { return stats().callsSnapshot(); }
-    public static java.util.Map<String, Integer> failsSnapshot() { return stats().failsSnapshot(); }
-    public static int totalCalls() { return stats().totalCalls(); }
-    public static int totalErrors() { return stats().totalErrors(); }
-    public static void clearStats() { stats().clear(); }
-    public static long totalAvg() { return stats().totalAvg(); }
-
+    private final ToolStats stats;
+    private final ToolRegistry registry;
 
     public TermuxToolHost(Context context, long defaultTimeoutMs, long maxTimeoutMs,
-                          boolean allowDangerous, List<String> roots) {
+                          boolean allowDangerous, List<String> roots, ToolDependencies deps) {
+        if (deps == null) throw new IllegalArgumentException("deps == null");
         this.context = context;
-        ToolDependencies deps = com.termux.app.TermuxApplication.mcpDependencies();
-        if (context != null) deps.ble().init(context);
-        this.registry = AllTools.build(context, defaultTimeoutMs, maxTimeoutMs, allowDangerous, roots, deps);
+        this.stats = deps.stats();
+        this.registry = AllTools.build(context, defaultTimeoutMs, maxTimeoutMs,
+            allowDangerous, roots, deps);
     }
-
-    private final ToolRegistry registry;
 
     // ------------------------------------------------------------ 清单
 
@@ -57,7 +49,7 @@ public final class TermuxToolHost implements McpToolSpec.Host {
     public List<McpToolSpec> listTools() {
         List<McpToolSpec> t = new ArrayList<>(registry.list());
         if (context != null) {
-            java.util.Set<String> off = BridgePrefs.getDisabledTools(context);
+            Set<String> off = BridgePrefs.getDisabledTools(context);
             if (!off.isEmpty()) {
                 List<McpToolSpec> kept = new ArrayList<>();
                 for (McpToolSpec one : t) {
@@ -66,7 +58,7 @@ public final class TermuxToolHost implements McpToolSpec.Host {
                 t = kept;
             }
         }
-        stats().lastCount = t.size();
+        stats.lastCount = t.size();
         return t;
     }
 
@@ -83,16 +75,17 @@ public final class TermuxToolHost implements McpToolSpec.Host {
         try {
             String out = callToolInner(name, args);
             long cost = System.currentTimeMillis() - t0;
-            stats().record(name, cost);
-            if (name.startsWith("fs_") && args != null) {
-                String path = Json.str(args, "path", Json.str(args, "from", ""));
+            stats.record(name, cost);
+            Tool tool = registry.get(name);
+            if (tool != null && tool.logArgs() && args != null) {
+                String path = Json.str(args, "path",
+                    Json.str(args, "from", Json.str(args, "src", "")));
                 BridgeLog.detail("path=" + path);
             }
             return out;
         } catch (McpToolSpec.McpError e) {
-            stats().record(name, System.currentTimeMillis() - t0);
-            
-            stats().recordFail(name);
+            stats.record(name, System.currentTimeMillis() - t0);
+            stats.recordFail(name);
             BridgeLog.detailFail(e.getMessage());
             throw e;
         }
@@ -108,8 +101,8 @@ public final class TermuxToolHost implements McpToolSpec.Host {
     }
 
     /** 三处构造 host 的地方都该用这一份，否则工具清单和实际可访问范围又会不一致。 */
-    public static java.util.List<String> defaultRoots() {
-        java.util.List<String> r = new java.util.ArrayList<String>();
+    public static List<String> defaultRoots() {
+        List<String> r = new ArrayList<>();
         r.add(TermuxEnv.HOME);
         r.add(TermuxEnv.PREFIX);
         r.add("/data/data/com.termux");

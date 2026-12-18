@@ -1,5 +1,6 @@
 package com.termux.app.mcp.tools.ble.bridge;
 
+import java.util.Set;
 import com.termux.app.mcp.tools.ble.BleManager;
 import android.bluetooth.BluetoothDevice;
 
@@ -12,7 +13,7 @@ final class BleJson {
         StringBuilder sb = new StringBuilder();
         if (mgr.adapter== null) return "";
         try {
-            java.util.Set<BluetoothDevice> set = mgr.adapter.getBondedDevices();
+            Set<BluetoothDevice> set = mgr.adapter.getBondedDevices();
             if (set == null) return "";
             boolean first = true;
             for (BluetoothDevice d : set) {

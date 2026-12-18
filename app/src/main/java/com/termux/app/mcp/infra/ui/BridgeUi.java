@@ -1,4 +1,5 @@
 package com.termux.app.mcp.infra.ui;
+import android.text.TextUtils;
 import com.termux.app.mcp.infra.log.BridgeLog;
 import com.termux.app.mcp.ui.overlay.IconView;
 import com.termux.app.mcp.ui.overlay.ToggleView;
@@ -251,7 +252,7 @@ public final class BridgeUi {
 
         TextView t = text(c, title, 13, TITLE);
         t.setSingleLine(true);
-        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        t.setEllipsize(TextUtils.TruncateAt.END);
         main.addView(t);
         if (sub != null && !sub.isEmpty()) {
             TextView s = monoText(c, sub, 11, TX3);
@@ -266,7 +267,7 @@ public final class BridgeUi {
             v.setSingleLine(true);
             int max = (int) (c.getResources().getDisplayMetrics().widthPixels * 0.46f);
             v.setMaxWidth(max);
-            v.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            v.setEllipsize(TextUtils.TruncateAt.MIDDLE);
             r.addView(v);
         }
         if (chevron) {

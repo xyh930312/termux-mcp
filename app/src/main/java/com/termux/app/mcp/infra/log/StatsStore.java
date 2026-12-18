@@ -1,5 +1,6 @@
 package com.termux.app.mcp.infra.log;
 
+import java.util.Map;
 import android.content.Context;
 import android.content.SharedPreferences;
 
@@ -62,7 +63,7 @@ public final class StatsStore {
         SharedPreferences p = sp;
         if (p == null) return 0;
         long sum = 0;
-        for (java.util.Map.Entry<String, ?> en : p.getAll().entrySet()) {
+        for (Map.Entry<String, ?> en : p.getAll().entrySet()) {
             String k = en.getKey();
             if (k == null || !k.startsWith(prefix)) continue;
             Object v = en.getValue();

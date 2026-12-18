@@ -62,7 +62,8 @@ public final class TokenStore {
                     if (s.length() >= 32) return s;
                 }
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            BridgeLog.d(BridgeLog.SERVER, "读取 token 失败，将重新生成: " + e.getMessage());
         }
         String fresh = randomToken();
         try {

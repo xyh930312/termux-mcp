@@ -1,5 +1,6 @@
 package com.termux.app.mcp.ui.settings;
 
+import android.content.Context;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -129,7 +130,7 @@ final class LogAdapter extends RecyclerView.Adapter<LogAdapter.VH> {
      * 避免嵌套滚动冲突。ViewHolder 仍在 bind 时复用容器视图。
      */
     static final class ExpandLayoutManager extends LinearLayoutManager {
-        ExpandLayoutManager(android.content.Context c) {
+        ExpandLayoutManager(Context c) {
             super(c, VERTICAL, false);
         }
 

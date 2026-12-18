@@ -1,4 +1,9 @@
 package com.termux.app.mcp.tools.adb;
+import java.io.FileOutputStream;
+import java.io.File;
+import java.io.ByteArrayOutputStream;
+import java.io.FileInputStream;
+import java.util.Arrays;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.util.Base64;
@@ -24,8 +29,8 @@ final class AdbKeyManager {
 
     void trace(String s) {
         try {
-            java.io.FileOutputStream o = new java.io.FileOutputStream(
-                new java.io.File(app.getFilesDir(), "adb_auth.log"), true);
+            FileOutputStream o = new FileOutputStream(
+                new File(app.getFilesDir(), "adb_auth.log"), true);
             o.write((System.currentTimeMillis() + " " + s + "\n").getBytes(StandardCharsets.UTF_8));
             o.close();
         } catch (Throwable ignored) {
@@ -40,10 +45,10 @@ final class AdbKeyManager {
      */
     private KeyPair loadTermuxAdbKey() {
         try {
-            java.io.File f = new java.io.File(app.getFilesDir(), "home/.android/adbkey");
+            File f = new File(app.getFilesDir(), "home/.android/adbkey");
             if (!f.canRead()) { trace("adbkey not readable: " + f); return null; }
-            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
-            java.io.FileInputStream in = new java.io.FileInputStream(f);
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            FileInputStream in = new FileInputStream(f);
             byte[] buf = new byte[8192];
             int n;
             while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
@@ -67,7 +72,7 @@ final class AdbKeyManager {
     /** 把新生成的 key 写回 ~/.android/adbkey，让这个文件成为唯一真相，不依赖装不装 adb。 */
     private void writeAdbKey(KeyPair kp) {
         try {
-            java.io.File dir = new java.io.File(app.getFilesDir(), "home/.android");
+            File dir = new File(app.getFilesDir(), "home/.android");
             if (!dir.exists() && !dir.mkdirs()) { trace("adbkey dir mkdir fail"); return; }
             String b64 = Base64.encodeToString(kp.getPrivate().getEncoded(), Base64.NO_WRAP);
             StringBuilder sb = new StringBuilder("-----BEGIN PRIVATE KEY-----\n");
@@ -75,7 +80,7 @@ final class AdbKeyManager {
                 sb.append(b64, i, Math.min(i + 64, b64.length())).append('\n');
             }
             sb.append("-----END PRIVATE KEY-----\n");
-            java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(dir, "adbkey"));
+            FileOutputStream o = new FileOutputStream(new File(dir, "adbkey"));
             o.write(sb.toString().getBytes(StandardCharsets.US_ASCII));
             o.close();
             trace("adbkey written to file");
@@ -151,7 +156,7 @@ final class AdbKeyManager {
             em[1] = 0x01;
             int psLen = kLen - 3 - t.length;
             if (psLen < 8) throw AdbProtocol.err(-32001, "PKCS1 填充空间不足");
-            java.util.Arrays.fill(em, 2, 2 + psLen, (byte) 0xFF);
+            Arrays.fill(em, 2, 2 + psLen, (byte) 0xFF);
             em[2 + psLen] = 0x00;
             System.arraycopy(t, 0, em, 3 + psLen, t.length);
 

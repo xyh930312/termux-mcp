@@ -1,4 +1,5 @@
 package com.termux.app.mcp.tools.ble.ctrl;
+import java.nio.charset.StandardCharsets;
 import com.termux.app.mcp.tools.ble.BleManager;
 import android.content.Context;
 import android.content.BroadcastReceiver;
@@ -169,7 +170,7 @@ public final class BleSecurity {
         if (pin == null || pin.trim().isEmpty()) return "pin 不能为空";
         try {
             BluetoothDevice d = mgr.adapter.getRemoteDevice(addr.trim().toUpperCase(Locale.ROOT));
-            boolean ok = d.setPin(pin.trim().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            boolean ok = d.setPin(pin.trim().getBytes(StandardCharsets.UTF_8));
             String warn = Build.VERSION.SDK_INT >= 33 ? "\n注意：setPin 在 API 33 起被标记废弃，多数新系统已忽略，改用 bt_bond 走系统弹窗更稳" : "";
             return (ok ? "已提交配对码 " + pin : "setPin 返回 false") + warn;
         } catch (Throwable e) {

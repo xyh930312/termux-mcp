@@ -83,7 +83,8 @@ void applyTab(int index) {
             // 禁用项以灰色开关留在列表里可随时恢复（与 renderTools 口径一致）。
             allTools = new TermuxToolHost(null, 60_000L, 600_000L,
                 BridgePrefs.allowDangerous(this),
-                TermuxToolHost.defaultRoots()).listTools();
+                TermuxToolHost.defaultRoots(),
+                com.termux.app.TermuxApplication.mcpDependencies()).listTools();
             com.termux.app.TermuxApplication.mcpDependencies().stats().lastCount = allTools.size();
             renderTools();
         }

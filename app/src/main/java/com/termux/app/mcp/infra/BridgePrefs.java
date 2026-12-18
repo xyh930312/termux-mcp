@@ -1,5 +1,6 @@
 package com.termux.app.mcp.infra;
 
+import java.util.Set;
 import android.content.Context;
 import android.content.SharedPreferences;
 
@@ -98,8 +99,8 @@ public final class BridgePrefs {
     }
 
     /** 被用户关掉的工具名；服务端 listTools 和 callTool 都按它过滤。 */
-    public static java.util.Set<String> getDisabledTools(Context c) {
-        java.util.Set<String> out = new java.util.HashSet<>();
+    public static Set<String> getDisabledTools(Context c) {
+        Set<String> out = new java.util.HashSet<>();
         String raw = sp(c).getString("disabled_tools", "");
         if (!raw.isEmpty()) {
             for (String one : raw.split(",")) {
@@ -109,7 +110,7 @@ public final class BridgePrefs {
         return out;
     }
 
-    public static void setDisabledTools(Context c, java.util.Set<String> names) {
+    public static void setDisabledTools(Context c, Set<String> names) {
         StringBuilder sb = new StringBuilder();
         for (String n : names) {
             if (sb.length() > 0) sb.append(',');

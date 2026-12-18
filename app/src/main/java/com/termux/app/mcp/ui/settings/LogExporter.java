@@ -1,4 +1,8 @@
 package com.termux.app.mcp.ui.settings;
+import java.io.File;
+import java.util.List;
+import java.io.FileOutputStream;
+import java.util.Arrays;
 import com.termux.app.mcp.infra.log.BridgeLog;
 import com.termux.app.mcp.infra.log.CrashFiles;
 import com.termux.app.mcp.infra.log.Entry;
@@ -63,17 +67,17 @@ final class LogExporter {
         // 现场内容必须先在 UI 线程取（它读的是渲染缓存），其余全部丢后台：
         // 系统来源要起一次 logcat 读 2000 行，同步做会把界面冻 0.3~2 秒
         final String sceneText = "现场".equals(src) ? currentLogText() : null;
-        java.io.File d0 = owner.getExternalFilesDir(null);
-        final java.io.File dir = d0 == null ? owner.getFilesDir() : d0;
+        File d0 = owner.getExternalFilesDir(null);
+        final File dir = d0 == null ? owner.getFilesDir() : d0;
         owner.toast("正在导出…");
         new Thread(() -> {
             try {
                 if (!dir.exists()) dir.mkdirs();
                 String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss",
-                    java.util.Locale.US).format(new java.util.Date());
+                    Locale.US).format(new java.util.Date());
                 String tag = "现场".equals(src) ? "scene"
                     : ("系统".equals(src) ? "system" : "bridge");
-                java.io.File f = new java.io.File(dir, tag + "-" + stamp + ".log");
+                File f = new File(dir, tag + "-" + stamp + ".log");
                 StringBuilder body = new StringBuilder();
                 if ("现场".equals(src)) {
                     body.append(sceneText == null ? "" : sceneText);
@@ -88,7 +92,7 @@ final class LogExporter {
                 } else {
                     body.append("# 桥日志\n");
                     for (Entry e : BridgeLog.snapshot()) body.append(e.line()).append('\n');
-                    java.util.List<CrashFiles.Item> scene = CrashFiles.list(owner);
+                    List<CrashFiles.Item> scene = CrashFiles.list(owner);
                     if (!scene.isEmpty()) {
                         body.append("\n# 现场文件（清单，正文切到「现场」导出）\n");
                         for (CrashFiles.Item it : scene) {
@@ -97,7 +101,7 @@ final class LogExporter {
                         }
                     }
                 }
-                java.io.FileOutputStream out = new java.io.FileOutputStream(f, false);
+                FileOutputStream out = new FileOutputStream(f, false);
                 out.write(body.toString().getBytes("UTF-8"));
                 out.close();
                 pruneExports(dir);
@@ -110,13 +114,13 @@ final class LogExporter {
     }
 
     /** 导出文件只增不减会一直吃空间：只留最近 10 份。 */
-    private void pruneExports(java.io.File dir) {
+    private void pruneExports(File dir) {
         try {
-            java.io.File[] all = dir.listFiles((d, n) ->
+            File[] all = dir.listFiles((d, n) ->
                 (n.startsWith("bridge-") || n.startsWith("system-") || n.startsWith("scene-"))
                     && n.endsWith(".log"));
             if (all == null || all.length <= 10) return;
-            java.util.Arrays.sort(all, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+            Arrays.sort(all, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
             for (int i = 10; i < all.length; i++) all[i].delete();
         } catch (Throwable ignored) {
         }

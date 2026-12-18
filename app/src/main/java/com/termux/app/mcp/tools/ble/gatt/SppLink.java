@@ -1,4 +1,6 @@
 package com.termux.app.mcp.tools.ble.gatt;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
 import com.termux.app.mcp.tools.ble.BleManager;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothSocket;
@@ -21,7 +23,7 @@ public final class SppLink {
     private String sppAddr = "";
     private final UUID SPP_UUID = UUID.fromString("00001101-0000-1000-8000-00805f9b34fb");
     private final Object sppRxLock = new Object();
-    private final java.io.ByteArrayOutputStream sppRx = new java.io.ByteArrayOutputStream();
+    private final ByteArrayOutputStream sppRx = new ByteArrayOutputStream();
     private Thread sppReader;
     private volatile boolean sppReading;
     private volatile int sppGen;
@@ -64,7 +66,7 @@ public final class SppLink {
             data = mgr.unhex(text);
             if (data == null) return "mgr.hex 格式不对";
         } else {
-            data = text == null ? new byte[0] : text.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            data = text == null ? new byte[0] : text.getBytes(StandardCharsets.UTF_8);
         }
         try {
             sppOut.write(data);
@@ -135,7 +137,7 @@ public final class SppLink {
             return sppReading ? "这段时间没收到数据（" + waitMs + "ms）"
                 : "SPP 连接已断开，这段时间没收到数据（" + waitMs + "ms）";
         }
-        String ascii = new String(all, java.nio.charset.StandardCharsets.UTF_8)
+        String ascii = new String(all, StandardCharsets.UTF_8)
             .replaceAll("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F]", ".");
         return "收到 " + all.length + " 字节\nhex: " + mgr.hex(all) + "\ntext: " + ascii;
     }

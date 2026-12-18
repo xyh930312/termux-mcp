@@ -21,15 +21,15 @@ public final class FsToolSet extends ToolSet {
     }
 
     public void register(ToolRegistry reg) {
-        reg.register(make(FsSpecs.fs_read, readWrite::fsRead));
-        reg.register(make(FsSpecs.fs_write, readWrite::fsWrite));
-        reg.register(make(FsSpecs.fs_list, readWrite::fsList));
-        reg.register(make(FsSpecs.fs_stat, readWrite::fsStat));
-        reg.register(make(FsSpecs.fs_delete, mutations::fsDelete));
-        reg.register(make(FsSpecs.fs_move, mutations::fsMove));
-        reg.register(make(FsSpecs.fs_mkdir, mutations::fsMkdir));
-        reg.register(make(FsSpecs.fs_find, finder::fsFind));
-        reg.register(make(FsSpecs.fs_copy, mutations::fsCopy));
+        reg.register(make(FsSpecs.fs_read, readWrite::fsRead, true));
+        reg.register(make(FsSpecs.fs_write, readWrite::fsWrite, true));
+        reg.register(make(FsSpecs.fs_list, readWrite::fsList, true));
+        reg.register(make(FsSpecs.fs_stat, readWrite::fsStat, true));
+        reg.register(make(FsSpecs.fs_delete, mutations::fsDelete, true));
+        reg.register(make(FsSpecs.fs_move, mutations::fsMove, true));
+        reg.register(make(FsSpecs.fs_mkdir, mutations::fsMkdir, true));
+        reg.register(make(FsSpecs.fs_find, finder::fsFind, true));
+        reg.register(make(FsSpecs.fs_copy, mutations::fsCopy, true));
     }
 
     public String fsRead(Map<String, Object> args) throws McpToolSpec.McpError { return readWrite.fsRead(args); }

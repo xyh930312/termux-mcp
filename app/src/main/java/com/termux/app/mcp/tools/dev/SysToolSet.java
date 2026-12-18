@@ -1,4 +1,5 @@
 package com.termux.app.mcp.tools.dev;
+import android.content.Intent;
 import com.termux.app.mcp.tools.session.ShellResult;
 import com.termux.app.mcp.tools.dev.SysSpecs;
 import com.termux.app.mcp.core.ToolContext;
@@ -33,7 +34,7 @@ public final class SysToolSet extends ToolSet {
         int lines = (int) Json.num(args, "lines", 300);
         lines = Math.max(20, Math.min(3000, lines));
         String grep = Json.str(args, "grep", "").trim();
-        String level = Json.str(args, "level", "").trim().toUpperCase(java.util.Locale.ROOT);
+        String level = Json.str(args, "level", "").trim().toUpperCase(Locale.ROOT);
         boolean self = Json.bool(args, "self", false);
         boolean clear = Json.bool(args, "clear", false);
 
@@ -66,8 +67,8 @@ public final class SysToolSet extends ToolSet {
                     new java.io.InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
                 while ((line = br.readLine()) != null) {
-                    if (!grep.isEmpty() && !line.toLowerCase(java.util.Locale.ROOT)
-                            .contains(grep.toLowerCase(java.util.Locale.ROOT))) continue;
+                    if (!grep.isEmpty() && !line.toLowerCase(Locale.ROOT)
+                            .contains(grep.toLowerCase(Locale.ROOT))) continue;
                     if (sb.length() + line.length() + 1 > cap) {
                         sb.append("…(超出 400KB 已截断，收窄 lines/grep)\n");
                         break;
@@ -108,45 +109,45 @@ public final class SysToolSet extends ToolSet {
             throw new McpToolSpec.McpError(-32602, "不支持的 target: " + target
                 + "（可选 app/overlay/battery/notification_listener/usage/write_settings/storage）");
         }
-        android.content.Intent intent;
+        Intent intent;
         try {
             switch (target) {
                 case "overlay":
-                    intent = new android.content.Intent(
+                    intent = new Intent(
                         android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                         android.net.Uri.parse("package:" + ctx.context.getPackageName()));
                     break;
                 case "battery":
-                    intent = new android.content.Intent(
+                    intent = new Intent(
                         android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                         android.net.Uri.parse("package:" + ctx.context.getPackageName()));
                     break;
                 case "notification_listener":
-                    intent = new android.content.Intent(
+                    intent = new Intent(
                         "android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS");
                     break;
                 case "usage":
-                    intent = new android.content.Intent(
+                    intent = new Intent(
                         android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS);
                     break;
                 case "write_settings":
-                    intent = new android.content.Intent(
+                    intent = new Intent(
                         android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS,
                         android.net.Uri.parse("package:" + ctx.context.getPackageName()));
                     break;
                 case "storage":
-                    intent = new android.content.Intent(
+                    intent = new Intent(
                         android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
                         android.net.Uri.parse("package:" + ctx.context.getPackageName()));
                     break;
                 case "app":
                 default:
-                    intent = new android.content.Intent(
+                    intent = new Intent(
                         android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         android.net.Uri.parse("package:" + ctx.context.getPackageName()));
                     break;
             }
-            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             ctx.context.startActivity(intent);
             BridgeLog.detail("target=" + target);
             return Json.obj("opened", target, "ok", true);
@@ -172,7 +173,7 @@ public final class SysToolSet extends ToolSet {
             + "echo soc=$(getprop ro.soc.model);";
         try {
             ShellResult r = deps.sessions().exec(cmd, 15000);
-            java.util.LinkedHashMap<String, Object> m = new java.util.LinkedHashMap<>();
+            LinkedHashMap<String, Object> m = new LinkedHashMap<>();
             for (String line : r.output.split("\n")) {
                 int i = line.indexOf('=');
                 if (i <= 0) continue;

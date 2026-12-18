@@ -1,4 +1,6 @@
 package com.termux.app.mcp.ui;
+import java.io.ByteArrayOutputStream;
+import java.io.FileInputStream;
 import com.termux.app.mcp.infra.TermuxEnv;
 import com.termux.app.mcp.infra.log.BridgeLog;
 import java.io.File;
@@ -77,8 +79,8 @@ public final class TermuxWelcome {
 
     private static String readAll(File f) {
         if (!f.isFile()) return null;
-        try (java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-             java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream();
+             FileInputStream in = new FileInputStream(f)) {
             byte[] buf = new byte[8192];
             int n;
             while ((n = in.read(buf)) > 0) out.write(buf, 0, n);

@@ -10,7 +10,7 @@ final class WebViewFactory {
 
     static void mount(WebOverlayManager owner, WebClients clients, final int radiusPx, final int barH) {
         owner.barHeightPx= barH;
-        owner.web= new android.webkit.WebView(owner.app);
+        owner.web= new WebView(owner.app);
         // 回调靠这个 tag 找回自己属于哪个窗口
         owner.web.setTag(owner.cur.id);
         // owner.host 的 tag 用来从窗口壳里反查自己的 WebView（点回窗口恢复可输入时要用）
@@ -22,7 +22,7 @@ final class WebViewFactory {
         }
         owner.web.setBackgroundColor(0x00000000);   // 让网页自己决定底色，窗口可透出桌面
         try {
-            android.webkit.WebView.setWebContentsDebuggingEnabled(true);
+            WebView.setWebContentsDebuggingEnabled(true);
         } catch (Throwable ignored) {
         }
         android.webkit.WebSettings ws = owner.web.getSettings();

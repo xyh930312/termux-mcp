@@ -1,4 +1,5 @@
 package com.termux.app.mcp.ui.settings;
+import java.util.Collections;
 import com.termux.app.mcp.infra.BridgePrefs;
 import com.termux.app.mcp.infra.log.BridgeLog;
 import com.termux.app.mcp.infra.log.CrashFiles;
@@ -8,7 +9,6 @@ import com.termux.app.mcp.infra.tunnel.TunnelBeacon;
 import com.termux.app.mcp.infra.tunnel.TunnelManager;
 import com.termux.app.mcp.infra.ui.BridgeUi;
 import com.termux.app.mcp.server.TermuxMcpServer;
-import com.termux.app.mcp.server.TermuxToolHost;
 import com.termux.app.mcp.core.ToolStats;
 import com.termux.app.mcp.ui.overlay.IconView;
 import com.termux.app.mcp.ui.overlay.SparkView;
@@ -65,7 +65,7 @@ View buildUsage() {
         stats.setPadding(0, dp(16), 0, 0);
         b.addView(stats);
         LinearLayout c1 = BridgeUi.statCard(this, "CALLS",
-            String.valueOf(TermuxToolHost.totalCalls()), "本次运行");
+            String.valueOf(stats().totalCalls()), "本次运行");
         stats.addView(c1, weight(1f, 0));
         LinearLayout c2 = BridgeUi.statCard(this, "SUCCESS", "—", "成功率");
         stats.addView(c2, weight(1f, 9));
@@ -122,8 +122,8 @@ void renderUsage() {
         if (usageHost == null) return;
         usageHost.removeAllViews();
 
-        int calls = TermuxToolHost.totalCalls();
-        int errs = TermuxToolHost.totalErrors();
+        int calls = stats().totalCalls();
+        int errs = stats().totalErrors();
         // 分子分母同源：totalErrors / totalCalls，不受日志环形缓冲滚动影响
         double success = calls == 0 ? 100.0 : (100.0 * (calls - errs) / calls);
         if (success < 0) success = 0;
@@ -185,18 +185,18 @@ void renderUsage() {
 
 void fillRankCard() {
         if (usageRankCard == null) return;
-        java.util.Map<String, Integer> snap = TermuxToolHost.callsSnapshot();
+        Map<String, Integer> snap = stats().callsSnapshot();
         String s = sig(snap);
         if (s.equals(rankSig) && usageRankCard.getChildCount() > 0) return;
         rankSig = s;
         usageRankCard.removeAllViews();
-        java.util.List<String[]> ranks = new java.util.ArrayList<String[]>();
-        for (java.util.Map.Entry<String, Integer> en : snap.entrySet()) {
+        List<String[]> ranks = new ArrayList<String[]>();
+        for (Map.Entry<String, Integer> en : snap.entrySet()) {
             if (en.getValue() != null && en.getValue() > 0) {
                 ranks.add(new String[]{en.getKey(), String.valueOf(en.getValue())});
             }
         }
-        java.util.Collections.sort(ranks, (a, b) -> parseLong(b[1], 0) > parseLong(a[1], 0) ? 1
+        Collections.sort(ranks, (a, b) -> parseLong(b[1], 0) > parseLong(a[1], 0) ? 1
             : (parseLong(b[1], 0) < parseLong(a[1], 0) ? -1 : 0));
         if (ranks.isEmpty()) {
             usageRankCard.addView(BridgeUi.row(this, IconView.Kind.GRID,
@@ -212,7 +212,7 @@ void fillRankCard() {
 
 void fillErrCard() {
         if (usageErrCard == null) return;
-        java.util.Map<String, Integer> fails = TermuxToolHost.failsSnapshot();
+        Map<String, Integer> fails = stats().failsSnapshot();
         String s = sig(fails);
         if (s.equals(errSig) && usageErrCard.getChildCount() > 0) return;
         errSig = s;
@@ -222,11 +222,11 @@ void fillErrCard() {
                 "无错误", "运行平稳", "0", BridgeUi.G2, false));
             return;
         }
-        java.util.List<java.util.Map.Entry<String, Integer>> es =
-            new java.util.ArrayList<java.util.Map.Entry<String, Integer>>(fails.entrySet());
-        java.util.Collections.sort(es, (a, b) -> b.getValue() - a.getValue());
+        List<Map.Entry<String, Integer>> es =
+            new ArrayList<Map.Entry<String, Integer>>(fails.entrySet());
+        Collections.sort(es, (a, b) -> b.getValue() - a.getValue());
         int i = 0;
-        for (java.util.Map.Entry<String, Integer> e : es) {
+        for (Map.Entry<String, Integer> e : es) {
             if (i++ > 0) usageErrCard.addView(BridgeUi.divider(this, BridgeUi.LINE2, 12));
             usageErrCard.addView(rankRow2(e.getKey(), e.getValue(), BridgeUi.RED));
         }
@@ -235,8 +235,8 @@ void fillErrCard() {
 void refreshUsageLive() {
         if (usageStatCards == null) return;
         try {
-            long calls = TermuxToolHost.totalCalls();
-            long errs = TermuxToolHost.totalErrors();
+            long calls = stats().totalCalls();
+            long errs = stats().totalErrors();
             double success = calls == 0 ? 100.0 : (100.0 * (calls - errs) / calls);
             if (success < 0) success = 0;
             ((TextView) usageStatCards[0].getChildAt(1)).setText(String.valueOf(calls));

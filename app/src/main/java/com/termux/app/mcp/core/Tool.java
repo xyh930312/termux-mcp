@@ -23,6 +23,11 @@ public interface Tool {
      */
     String call(Map<String, Object> args) throws McpToolSpec.McpError;
 
+    /** 是否在调用成功后记录路径类参数（由工具自己声明，Host 不再按名称前缀猜）。 */
+    default boolean logArgs() {
+        return false;
+    }
+
     /** 工具所属分组（fs / session / web / ble / usb / ...），仅用于 UI 分组与 profile 过滤。 */
     default String group() {
         String n = spec().name;

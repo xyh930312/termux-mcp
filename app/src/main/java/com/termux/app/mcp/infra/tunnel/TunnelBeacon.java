@@ -46,7 +46,7 @@ public final class TunnelBeacon {
         if (token == null || token.isEmpty()) return TOPIC_PREFIX + "anonymous";
         try {
             java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
-            byte[] dig = md.digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            byte[] dig = md.digest(token.getBytes(StandardCharsets.UTF_8));
             StringBuilder sb = new StringBuilder(32);
             for (int i = 0; i < 16; i++) sb.append(String.format("%02x", dig[i] & 0xff));
             return TOPIC_PREFIX + sb;

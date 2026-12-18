@@ -1,5 +1,7 @@
 package com.termux.app.mcp.tools.web;
 
+import android.content.Intent;
+import android.app.AlertDialog;
 import android.content.Context;
 import android.os.Build;
 import android.os.Handler;
@@ -18,9 +20,9 @@ final class WebOverlayDialogs {
     static String grant(Context app, String[] perms) {
         if (app == null) return "权限申请弹不出来：应用上下文未就绪，先调一次 web_show 或重试";
         try {
-            android.content.Intent it = new android.content.Intent(app, BridgeActivity.class);
+            Intent it = new Intent(app, BridgeActivity.class);
             it.setAction(BridgeActivity.ACTION_PERM);
-            it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             it.putExtra("permissions", perms);
             app.startActivity(it);
             return "已弹出权限申请，请在系统弹窗上确认；结果用 web_info 看 permissions 字段";
@@ -29,7 +31,7 @@ final class WebOverlayDialogs {
         }
     }
 
-    private static void overlay(android.app.AlertDialog d) {
+    private static void overlay(AlertDialog d) {
         if (d.getWindow() != null) {
             d.getWindow().setType(Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -41,7 +43,7 @@ final class WebOverlayDialogs {
                        final Runnable onOk, final Runnable onCancel) {
         MAIN.post(() -> {
             try {
-                android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(
+                AlertDialog.Builder b = new AlertDialog.Builder(
                     app, android.R.style.Theme_DeviceDefault_Dialog_Alert);
                 if (title != null) b.setTitle(title);
                 b.setMessage(msg);
@@ -56,7 +58,7 @@ final class WebOverlayDialogs {
                 b.setOnCancelListener(d -> {
                     try { (onCancel != null ? onCancel : onOk).run(); } catch (Throwable ignored) {}
                 });
-                android.app.AlertDialog d = b.create();
+                AlertDialog d = b.create();
                 overlay(d);
                 d.show();
             } catch (Throwable t) {
@@ -72,7 +74,7 @@ final class WebOverlayDialogs {
             try {
                 final EditText et = new EditText(app);
                 et.setText(def == null ? "" : def);
-                android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(
+                AlertDialog.Builder b = new AlertDialog.Builder(
                     app, android.R.style.Theme_DeviceDefault_Dialog_Alert);
                 b.setTitle(msg == null ? "" : msg);
                 b.setView(et);
@@ -85,7 +87,7 @@ final class WebOverlayDialogs {
                 b.setOnCancelListener(d -> {
                     try { onCancel.run(); } catch (Throwable ignored) {}
                 });
-                android.app.AlertDialog d = b.create();
+                AlertDialog d = b.create();
                 overlay(d);
                 d.show();
             } catch (Throwable t) {

@@ -1,4 +1,5 @@
 package com.termux.app.mcp.infra.log;
+import android.content.Context;
 import com.termux.app.mcp.infra.BridgePrefs;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -161,7 +162,7 @@ public final class BridgeLog {
     public static long lastSeq() { return LogRing.lastSeq(); }
     public static boolean verbose() { return verbose; }
     public static void initVerbose(boolean on) { verbose = on; }
-    public static void setVerbose(android.content.Context c, boolean on) {
+    public static void setVerbose(Context c, boolean on) {
         verbose = on;
         if (c != null) BridgePrefs.setVerboseLogs(c, on);
         i(SYS, "DEBUG 日志 " + (on ? "已开启" : "已关闭") + "（关闭时 DEBUG 不入缓冲）");
