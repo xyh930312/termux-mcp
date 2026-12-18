@@ -26,8 +26,8 @@ jobs:
       run: |
         set -euo pipefail
         mkdir -p app/src/main/cpp
-        gh release download bootstrap-v1 \
-          --repo "$GITHUB_REPOSITORY" \
+        gh release download 'bootstrap-2026.02.12-r1+apt.android-7' \
+          --repo termux/termux-packages \
           --pattern 'bootstrap-*.zip' \
           --dir app/src/main/cpp
     - name: Execute tests
