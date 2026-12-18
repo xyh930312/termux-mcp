@@ -2,6 +2,23 @@
 
 基于 Termux 的 Android 端 MCP（Model Context Protocol）服务，跑在 App 进程里，用 HTTP + JSON-RPC 暴露 **106 个工具**，覆盖蓝牙、BLE、WebView 悬浮窗、ADB、USB、文件系统、Shell 与设备能力。
 
+## 下载安装
+
+直接下载最新 Release：
+
+- [v1139 Release](https://github.com/xyh930312/termux-mcp/releases/tag/v1139)
+- 大多数手机选 `arm64-v8a`；不确定架构选 `universal`
+- 安装后打开应用，在设置页开启 MCP 服务；默认监听端口可在服务页修改
+- 通过 `POST /mcp` 接入支持 HTTP MCP 的客户端，请求头带 `Authorization: Bearer <token>`（token 在应用内查看/重置）
+
+## 功能特性
+
+- **106 个工具**：文件系统、BLE/经典蓝牙/GATT、WebView 悬浮窗、USB、ADB、Shell 会话、包管理、网络探测、设备状态、通知/媒体等
+- **HTTP + JSON-RPC**：支持 `tools/list`、`tools/call`、SSE 进度与列表变更通知
+- **Android 特权能力**：悬浮窗多窗口、WebView JS 注入、BLE 读写、USB 传输
+- **内置隧道**：cloudflared Quick Tunnel，可外网访问本机 MCP 服务
+- **自动构建**：GitHub Actions 构建多 ABI Release APK 并自动发布
+
 ## 结构
 
 ```
@@ -52,13 +69,13 @@ termux-shared/src/main/java/com/termux/shared/mcp/
 
 ```bash
 mkdir -p app/src/main/cpp
-for abi in aarch64 arm i686 x86_64; do
-  curl -fL -o app/src/main/cpp/bootstrap-$abi.zip \
-    https://github.com/xyh930312/termux-mcp/releases/download/bootstrap-v1/bootstrap-$abi.zip
-done
+gh release download 'bootstrap-2026.02.12-r1+apt.android-7' \
+  --repo termux/termux-packages \
+  --pattern 'bootstrap-*.zip' \
+  --dir app/src/main/cpp
 
-./gradlew :app:assembleRelease -PfullAbis
-# 产物：app/build/outputs/apk/release/*.apk
+TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS=1 ./gradlew :app:assembleRelease -PfullAbis
+# 产物：app/build/outputs/apk/release/*.apk（各 ABI + universal）
 ```
 
 签名用仓库内的 `app/testkey_untrusted.jks`（测试密钥）；CI 可用 `KEYSTORE_B64` secret 覆盖。
