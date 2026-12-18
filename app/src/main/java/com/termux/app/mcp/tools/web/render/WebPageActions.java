@@ -145,8 +145,11 @@ final class WebPageActions {
             + "if(!e)return '-1,-1,1';e.scrollIntoView({block:'center',inline:'center'});"
             + "var r=e.getBoundingClientRect();"
             + "if(r.width<=0||r.height<=0)return '-2,-2,1';"
-            + "return Math.round(r.left+r.width/2)+','+Math.round(r.top+r.height/2)"
-            + "+','+(window.devicePixelRatio||1);})()";
+            + "var vv=window.visualViewport;"
+            + "var scale=(window.devicePixelRatio||1)*(vv&&vv.scale>0?vv.scale:1);"
+            + "var ox=vv&&vv.offsetLeft?vv.offsetLeft:0;"
+            + "var oy=vv&&vv.offsetTop?vv.offsetTop:0;"
+            + "return (r.left+r.width/2-ox)+','+(r.top+r.height/2-oy)+','+scale;})()";
         String at = js(probe);
         if (at == null) return "取坐标失败";
         at = at.replace("\"", "").trim();
@@ -156,11 +159,12 @@ final class WebPageActions {
             + "；换更具体的选择器，或先让它显示出来";
         String[] xy = at.split(",");
         if (xy.length < 2) return "坐标解析失败: " + at;
-        // CSS 像素 → View 物理像素要乘 devicePixelRatio；getScale() 是页面缩放，不是这个因子。
-        float dpr = xy.length >= 3 ? Float.parseFloat(xy[2]) : 1f;
-        if (dpr <= 0f) dpr = 1f;
-        final float x = Float.parseFloat(xy[0]) * dpr;
-        final float y = Float.parseFloat(xy[1]) * dpr;
+        // CSS 像素 → View 物理像素：裸 devicePixelRatio 不够，WebView 把 980 布局视口缩到窗口时
+        // 还要乘 visualViewport.scale；visualViewport 平移时先减去 offset。
+        float scale = xy.length >= 3 ? Float.parseFloat(xy[2]) : 1f;
+        if (scale <= 0f) scale = 1f;
+        final float x = Float.parseFloat(xy[0]) * scale;
+        final float y = Float.parseFloat(xy[1]) * scale;
         final String[] out = new String[1];
         final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
         owner.UI.post(() -> {
