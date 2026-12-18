@@ -70,23 +70,29 @@ jobs:
           KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
 
       - name: Build release
+        env:
+          TERMUX_SPLIT_APKS_FOR_RELEASE_BUILDS: '1'
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleRelease --no-daemon --stacktrace
+          ./gradlew :app:assembleRelease -PfullAbis --no-daemon --stacktrace
 
       - name: Verify signature
         run: |
           set -euo pipefail
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
-          "$BT/apksigner" verify --print-certs "$APK"
+          for APK in app/build/outputs/apk/release/*.apk; do
+            echo "Verifying $APK"
+            "$BT/apksigner" verify --print-certs "$APK"
+          done
 
       - name: Show artifact info
         run: |
           set -euo pipefail
-          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
-          ls -lh "$APK"
-          "$ANDROID_HOME"/build-tools/*/aapt2 dump badging "$APK" 2>/dev/null | head -3 || true
+          ls -lh app/build/outputs/apk/release/*.apk
+          for APK in app/build/outputs/apk/release/*.apk; do
+            echo "== $APK =="
+            "$ANDROID_HOME"/build-tools/*/aapt2 dump badging "$APK" 2>/dev/null | head -3 || true
+          done
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -105,11 +111,18 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           VC=$(grep -oE 'versionCode [0-9]+' app/build.gradle | head -1 | awk '{print $2}')
           VN=$(grep -oE 'versionName "[^"]+"' app/build.gradle | head -1 | cut -d'"' -f2)
-          gh release create "$TAG" \
-            app/build/outputs/apk/release/*.apk \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "termux-mcp ${TAG#v}" \
-            --notes "自动化构建：commit ${GITHUB_SHA:0:7}
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              app/build/outputs/apk/release/*.apk \
+              --repo "$GITHUB_REPOSITORY" \
+              --clobber
+          else
+            gh release create "$TAG" \
+              app/build/outputs/apk/release/*.apk \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "termux-mcp ${TAG#v}" \
+              --notes "自动化构建：commit ${GITHUB_SHA:0:7}
 
           - versionCode ${VC} / versionName ${VN}
           - 签名：仓库内 testkey_untrusted.jks"
+          fi
