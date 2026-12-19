@@ -19,7 +19,13 @@ final class TunnelProcess {
 
     static File binary(Context c) {
         File dst = new File(c.getFilesDir(), "cloudflared-termux");
-        if (dst.canExecute() && dst.length() > 1_000_000L) return dst;
+        File verFile = new File(c.getFilesDir(), "cloudflared-termux.ver");
+        String wantVer = String.valueOf(appVersionCode(c));
+        String haveVer = readAll(verFile);
+        if (haveVer != null) haveVer = haveVer.trim();
+        // 旧逻辑只看文件大小，APK 升级换了内置二进制也不会重新释放，会一直跑老版本。
+        // 用 versionCode 做标记，每次 App 升级后强制释放一次新的内置 cloudflared。
+        if (dst.canExecute() && dst.length() > 1_000_000L && wantVer.equals(haveVer)) return dst;
         try {
             InputStream in = c.getAssets().open("cloudflared-termux-arm64");
             FileOutputStream out = new FileOutputStream(dst, false);
@@ -34,11 +40,25 @@ final class TunnelProcess {
             out.close();
             dst.setReadable(true, false);
             dst.setExecutable(true, false);
-            BridgeLog.i(BridgeLog.TUNNEL, "释放内置 cloudflared " + (total / 1024 / 1024) + " MB");
+            try (FileOutputStream vf = new FileOutputStream(verFile, false)) {
+                vf.write(wantVer.getBytes(StandardCharsets.UTF_8));
+            }
+            BridgeLog.i(BridgeLog.TUNNEL, "释放内置 cloudflared " + (total / 1024 / 1024)
+                + " MB · appVersion=" + wantVer);
             return dst.canExecute() ? dst : null;
         } catch (Throwable e) {
             BridgeLog.e(BridgeLog.TUNNEL, "释放 cloudflared 失败", e);
             return null;
+        }
+    }
+
+    private static long appVersionCode(Context c) {
+        try {
+            android.content.pm.PackageInfo pi = c.getPackageManager()
+                .getPackageInfo(c.getPackageName(), 0);
+            return android.os.Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
+        } catch (Throwable e) {
+            return 0L;
         }
     }
 
