@@ -22,6 +22,8 @@ public final class CloudflaredParser {
 
     private static final String[] RESERVED = {"api", "www", "dash", "update", "cloudflared"};
 
+    private static final Pattern CONN_INDEX = Pattern.compile("connIndex=(\\d+)");
+
     private CloudflaredParser() {}
 
     /** 返回可用的隧道地址；没有则 null。多次出现时返回第一个非保留域名。 */
@@ -54,7 +56,19 @@ public final class CloudflaredParser {
         return RATE_LIMIT.matcher(line).find();
     }
 
-    /** QUIC 连接已注册到 Cloudflare 边缘。这是"地址真的可用"的唯一硬证据。 */
+    /** 从日志里取 connIndex；没有则返回 -1。 */
+    public static int connIndex(String line) {
+        if (line == null) return -1;
+        Matcher m = CONN_INDEX.matcher(line);
+        if (!m.find()) return -1;
+        try {
+            return Integer.parseInt(m.group(1));
+        } catch (Throwable e) {
+            return -1;
+        }
+    }
+
+    /** 连接已注册到 Cloudflare 边缘。这是"地址真的可用"的唯一硬证据。 */
     public static boolean isRegistered(String line) {
         return line != null && line.contains("Registered tunnel connection");
     }

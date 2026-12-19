@@ -4,7 +4,9 @@ import com.termux.app.mcp.infra.log.BridgeLog;
 import android.content.Context;
 import java.io.File;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -55,6 +57,8 @@ final class TunnelEventLoop implements ProcessHost.Sink {
     private long lastRegisteredAt;
     private String pendingUrl = "";
     private boolean registered;
+    private final Set<Integer> activeConns = new HashSet<>();
+    private int rateLimitedGen = -1;
 
     TunnelEventLoop() {
         loop.execute(this::run);
@@ -276,6 +280,8 @@ final class TunnelEventLoop implements ProcessHost.Sink {
         }
 
         if (CloudflaredParser.isRegistered(line)) {
+            int ci = CloudflaredParser.connIndex(line);
+            activeConns.add(ci < 0 ? 0 : ci);
             lastRegisteredAt = System.currentTimeMillis();
             registered = true;
             BridgePrefs.setTunnelFails(c, 0);
@@ -296,11 +302,22 @@ final class TunnelEventLoop implements ProcessHost.Sink {
             }
         }
 
-        if (CloudflaredParser.isConnectionLost(line) && state == TunnelState.UP) {
-            transit(TunnelState.CONNECTING, "连接被断开，等待重新注册");
+        if (CloudflaredParser.isConnectionLost(line)) {
+            int ci = CloudflaredParser.connIndex(line);
+            if (ci >= 0) {
+                activeConns.remove(ci);
+            } else if (activeConns.size() <= 1) {
+                activeConns.clear();
+            }
+            // 只有所有边缘连接都掉了才算整条隧道掉线；多连接下单条重连不影响 UP。
+            if (state == TunnelState.UP && activeConns.isEmpty()) {
+                transit(TunnelState.CONNECTING, "边缘连接已全部断开，等待重连");
+            }
         }
 
-        if (CloudflaredParser.isRateLimited(line)) {
+        // 同一次 cloudflared 启动的多行 429 日志只记一次，避免重复计数冲到放弃。
+        if (CloudflaredParser.isRateLimited(line) && gen != rateLimitedGen) {
+            rateLimitedGen = gen;
             onRateLimited();
         }
     }
@@ -438,11 +455,7 @@ final class TunnelEventLoop implements ProcessHost.Sink {
         cmd.add("--no-autoupdate");
         cmd.add("--edge-ip-version");
         cmd.add("4");
-        // 4 条并发边缘连接：WiFi/5G 切换时一条断其余接管，地址不变
-        cmd.add("--ha-connections");
-        cmd.add("4");
-        cmd.add("--protocol");
-        cmd.add("quic");
+        // 手机网络下保持单条连接；协议交给 cloudflared 自动选择，避免 UDP 被运营商限制时连不上。
         cmd.add("tunnel");
         cmd.add("--url");
         cmd.add("http://127.0.0.1:" + port);
@@ -452,6 +465,8 @@ final class TunnelEventLoop implements ProcessHost.Sink {
             url = "";
             pendingUrl = "";
             registered = false;
+            activeConns.clear();
+            rateLimitedGen = -1;
             lastRegisteredAt = 0L;
             healthFails = 0;
             transit(TunnelState.SPAWNING, "启动 cloudflared gen=" + gen);
