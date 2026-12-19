@@ -322,21 +322,21 @@ final class TunnelEventLoop implements ProcessHost.Sink {
         if (pendingUrl.isEmpty() || !pendingUrl.equals(candidate)) return;
         Context c = app;
         if (c == null) return;
+        // cloudflared 输出 Registered tunnel connection 就说明隧道已在 Cloudflare 边缘注册成功。
+        // 本机 Java/公共 DNS 探测在部分 Android 网络（Private DNS / 运营商拦截 UDP 53）会误报失败，
+        // 不能反过来卡住已注册的地址；DNS 探测仅作日志提示，不再作为上线门槛。
         if (!ok) {
-            BridgePrefs.setLastError(c, "隧道域名 DNS 尚未生效：" + candidate + "，等待重试");
-            BridgeLog.w(BridgeLog.TUNNEL, "域名 DNS 尚未生效 " + candidate);
-            transit(TunnelState.CONNECTING, "等待域名 DNS 生效");
-            return;
+            BridgeLog.w(BridgeLog.TUNNEL, "DNS 探测未命中 " + candidate + "，但隧道已注册，直接启用该地址");
         }
         url = candidate;
         pendingUrl = "";
         BridgePrefs.setTunnelUrl(c, candidate);
         BridgePrefs.setTunnelUrlAt(c, System.currentTimeMillis());
         BridgePrefs.setLastError(c, "");
-        BridgeLog.i(BridgeLog.TUNNEL, "隧道地址 " + candidate + "（DNS 已验证）");
+        BridgeLog.i(BridgeLog.TUNNEL, "隧道地址 " + candidate + "（已注册即启用）");
         TunnelBeacon.announce(c, candidate);
         if (upSince == 0L) upSince = System.currentTimeMillis();
-        transit(TunnelState.UP, "DNS 已验证，地址可用");
+        transit(TunnelState.UP, "隧道已注册，地址可用");
     }
 
     private void onRateLimited() {
