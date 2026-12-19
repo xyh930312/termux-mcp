@@ -17,6 +17,8 @@ import java.util.concurrent.TimeUnit;
 final class TunnelEventLoop implements ProcessHost.Sink {
     private static final int TICK_SECONDS = 10;
     private static final int PROBE_TIMEOUT_MS = 700;
+    /** 进程活着但超过这个时间还没注册成功，就判定为卡死并重启。 */
+    private static final long REGISTER_TIMEOUT_MS = 40_000L;
 
     private final ArrayBlockingQueue<TunnelEvent> queue = new ArrayBlockingQueue<>(512);
 
@@ -57,6 +59,8 @@ final class TunnelEventLoop implements ProcessHost.Sink {
     private long lastRegisteredAt;
     private String pendingUrl = "";
     private boolean registered;
+    /** >0 表示正在等连接注册；到点仍未注册就重启 cloudflared。 */
+    private long connectDeadlineAt;
     private final Set<Integer> activeConns = new HashSet<>();
     private int rateLimitedGen = -1;
 
@@ -206,6 +210,20 @@ final class TunnelEventLoop implements ProcessHost.Sink {
                 startDnsCheck();
             }
 
+            // 进程活着不等于隧道在推进：网络不匹配时 cloudflared 会卡在
+            // Requesting new quick Tunnel，既不打印域名也不退出。这里按"多久还没注册成功"
+            // 设硬超时，杀掉重启，避免 onTick 只探本地端口而永久停在 CONNECTING。
+            if (connectDeadlineAt > 0 && System.currentTimeMillis() > connectDeadlineAt) {
+                BridgeLog.w(BridgeLog.TUNNEL, "注册超时（>"
+                    + (REGISTER_TIMEOUT_MS / 1000) + " 秒），杀掉 cloudflared 重试");
+                BridgePrefs.setLastError(c, "隧道注册超时，正在自动重启");
+                connectDeadlineAt = 0;
+                pendingRestart = true;
+                transit(TunnelState.CONNECTING, "注册超时，重启隧道");
+                host.killAsync();
+                return;
+            }
+
             // L2 已移除：cloudflared 只在建连时打印一次 "Registered tunnel connection"，
             // 之后不再重复，所以"90 秒无注册心跳"每 90 秒必然误报一次，随即被本地探活
             // 拉回 UP，形成 UP→DEGRADED→UP 的抖动。真掉线由 isConnectionLost 覆盖，
@@ -284,6 +302,7 @@ final class TunnelEventLoop implements ProcessHost.Sink {
             activeConns.add(ci < 0 ? 0 : ci);
             lastRegisteredAt = System.currentTimeMillis();
             registered = true;
+            connectDeadlineAt = 0;
             BridgePrefs.setTunnelFails(c, 0);
             BridgePrefs.setTunnelFailAt(c, 0L);
             BridgePrefs.setBackoffUntil(c, 0L);
@@ -311,6 +330,7 @@ final class TunnelEventLoop implements ProcessHost.Sink {
             }
             // 只有所有边缘连接都掉了才算整条隧道掉线；多连接下单条重连不影响 UP。
             if (state == TunnelState.UP && activeConns.isEmpty()) {
+                connectDeadlineAt = System.currentTimeMillis() + REGISTER_TIMEOUT_MS;
                 transit(TunnelState.CONNECTING, "边缘连接已全部断开，等待重连");
             }
         }
@@ -389,6 +409,7 @@ final class TunnelEventLoop implements ProcessHost.Sink {
     private void handleExit(int gen, int code) {
         if (gen != host.gen()) return; // 已被替换的旧进程
         upSince = 0;
+        connectDeadlineAt = 0;
         Context c = app;
 
         if (userStopped) {
@@ -453,9 +474,8 @@ final class TunnelEventLoop implements ProcessHost.Sink {
         List<String> cmd = new ArrayList<>();
         cmd.add(cf.getAbsolutePath());
         cmd.add("--no-autoupdate");
-        cmd.add("--edge-ip-version");
-        cmd.add("4");
-        // 手机网络下保持单条连接；协议交给 cloudflared 自动选择，避免 UDP 被运营商限制时连不上。
+        // 不传 --edge-ip-version / --protocol：cloudflared 默认双栈 + 协议自动选择，
+        // 强制 IPv4 会让纯 IPv6/双栈异常网络卡在申请阶段，强制 QUIC 会在 UDP 受限时连不上。
         cmd.add("tunnel");
         cmd.add("--url");
         cmd.add("http://127.0.0.1:" + port);
@@ -465,6 +485,7 @@ final class TunnelEventLoop implements ProcessHost.Sink {
             url = "";
             pendingUrl = "";
             registered = false;
+            connectDeadlineAt = System.currentTimeMillis() + REGISTER_TIMEOUT_MS;
             activeConns.clear();
             rateLimitedGen = -1;
             lastRegisteredAt = 0L;
