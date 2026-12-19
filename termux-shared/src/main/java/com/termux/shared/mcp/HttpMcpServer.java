@@ -8,6 +8,7 @@ import java.io.OutputStream;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -383,8 +384,15 @@ public final class HttpMcpServer {
             writeResponse(out, 200, "ok", response,
                 "initialize".equals(rpcMethod) ? UUID.randomUUID().toString() : null);
         } catch (Throwable e) {
-            failures.incrementAndGet();
-            logger.log("error", "conn failed: " + e);
+            // 客户端超时/取消请求、隧道切换或连接被对端关闭时，服务端写回会得到
+            // Broken pipe / Connection reset。这是正常的对端断开，不是 MCP 内部故障，
+            // 不累计 failures，也不要用 ERROR 刷屏。
+            if (isClientDisconnect(e)) {
+                logger.log("debug", "conn closed by client: " + e);
+            } else {
+                failures.incrementAndGet();
+                logger.log("error", "conn failed: " + e);
+            }
         } finally {
             try {
                 socket.close();
@@ -392,6 +400,21 @@ public final class HttpMcpServer {
                 logger.log("debug", "关闭连接 socket 失败: " + e.getMessage());
             }
         }
+    }
+
+    private static boolean isClientDisconnect(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof SocketException || t instanceof IOException) {
+                String msg = String.valueOf(t.getMessage()).toLowerCase(Locale.ROOT);
+                if (msg.contains("broken pipe")
+                    || msg.contains("connection reset")
+                    || msg.contains("socket closed")
+                    || msg.contains("connection closed")) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private String dispatch(String method, Map<String, Object> params, String sessionId)
